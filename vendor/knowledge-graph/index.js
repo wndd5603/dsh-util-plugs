@@ -139,6 +139,15 @@ const fromSearchable = text => text.replace(CJK_JOIN, '$1')
  */
 const buildMatch = text => text.replace(new RegExp(`[${CJK}]+`, 'g'), run => `"${run.split('').join(' ')}"`)
 
+/**
+ * Render one alias form as a literal FTS5 phrase. Alias forms come from a data
+ * file, not from the caller's query, so `@anchor` or `M01~M43` must be matched
+ * literally instead of being parsed as FTS5 syntax; a doubled quote is FTS5's
+ * escape inside a phrase. CJK is split first (`toSearchable`) so the phrase
+ * matches the per-character index instead of a single unbroken token.
+ */
+const asPhrase = text => `"${toSearchable(text).replace(/"/g, '""')}"`
+
 const FTS_SYNTAX = /["*()]|\b(?:OR|AND|NOT)\b|(?:^|\s)-\w/u
 
 /**
@@ -377,7 +386,7 @@ export function apply(ctx, config) {
           continue
         }
         expansions.push({ term: token, canonicals: expanded.canonical, aliases: expanded.aliases, ...expanded.weakExcluded === undefined ? {} : { weakExcluded: expanded.weakExcluded } })
-        parts.push('(' + expanded.aliases.map(alias => buildMatch(alias)).join(' OR ') + ')')
+        parts.push('(' + expanded.aliases.map(alias => asPhrase(alias)).join(' OR ') + ')')
       }
       match = parts.join(' ')
     }
