@@ -21,7 +21,7 @@ mod.apply(ctx, { graph: 'smoke' })
 
 const call = (name, args) => tools.get(name).execute(args, {})
 
-assert.deepEqual([...tools.keys()].sort(), ['kg_alias_list', 'kg_alias_remove', 'kg_alias_upsert', 'kg_dump', 'kg_edge_add', 'kg_node_upsert', 'kg_query', 'kg_search', 'kg_stats'])
+assert.deepEqual([...tools.keys()].sort(), ['kg_alias_list', 'kg_alias_remove', 'kg_alias_upsert', 'kg_dump', 'kg_edge_add', 'kg_edge_delete', 'kg_graph_drop', 'kg_node_delete', 'kg_node_upsert', 'kg_query', 'kg_search', 'kg_stats'])
 
 // Graph: container-control --has_toggle--> cursor-passthrough? Use a realistic slice.
 call('kg_node_upsert', { id: 'container-control', name: '容器节点控件', kind: 'control', body: '屏蔽区域内光标事件穿透：容器节点内的点击事件不会穿透到界面外' })
@@ -113,6 +113,38 @@ assert.deepEqual(call('kg_alias_list', { canonical: '种植坑' }).items[0].term
 const removed = call('kg_alias_remove', { canonical: '繁殖树' })
 assert.ok(removed.removed >= 2)
 assert.equal(call('kg_stats', {}).aliasGroups, 2)
+
+// --- weak aliases: stored but not expanded unless asked ----------------------
+// "坑" also names 踩坑, so as a weak form it must not drag every pitfall into a
+// planting-hole search; the response says what it held back.
+call('kg_alias_upsert', { canonical: '踩坑', aliases: ['失误'], weakAliases: ['坑'] })
+call('kg_node_upsert', { id: 'pitfall-one', kind: 'pitfall', name: '一次失误', body: '这次踩坑的经过' })
+const strongOnly = call('kg_search', { text: '踩坑' })
+assert.deepEqual(strongOnly.expanded[0].weakExcluded, ['坑'], 'weak form is reported as excluded')
+assert.ok(!strongOnly.expanded[0].aliases.includes('坑'))
+const withWeak = call('kg_search', { text: '踩坑', includeWeak: true })
+assert.ok(withWeak.expanded[0].aliases.includes('坑'), 'includeWeak brings the broad form in')
+assert.equal(withWeak.expanded[0].weakExcluded, undefined)
+const groupWithWeak = call('kg_alias_list', { canonical: '踩坑' }).items[0]
+assert.deepEqual(groupWithWeak.terms, ['失误', '踩坑'].sort())
+assert.deepEqual(groupWithWeak.weakTerms, ['坑'])
+
+// --- deletes: a derived index must be rebuildable ---------------------------
+call('kg_node_upsert', { id: 'doomed', name: '待删节点' })
+call('kg_edge_add', { src: 'doomed', rel: 'references', dst: 'container-control' })
+const nodeRemoval = call('kg_node_delete', { id: 'doomed' })
+assert.equal(nodeRemoval.nodesRemoved, 1)
+assert.equal(nodeRemoval.edgesRemoved, 1, 'deleting a node removes the edges that touch it')
+assert.equal(call('kg_query', { start: 'doomed' }).reached.length, 0)
+
+call('kg_edge_add', { src: 'container-control', rel: 'temp', dst: 'image-control' })
+assert.equal(call('kg_edge_delete', { src: 'container-control', rel: 'temp', dst: 'image-control' }).removed, 1)
+assert.throws(() => call('kg_edge_delete', { src: 'container-control' }), /pass rel as well/)
+assert.throws(() => call('kg_graph_drop', { graph: 'smoke' }), /confirm:true/)
+
+const dropped = call('kg_graph_drop', { graph: 'smoke', confirm: true })
+assert.ok(dropped.nodesRemoved > 0 && dropped.aliasesRemoved > 0)
+assert.equal(call('kg_stats', {}).nodes, 0, 'drop empties the graph so a re-import starts clean')
 
 // Malformed FTS syntax surfaces a usable message, not a raw parser error.
 assert.throws(() => call('kg_search', { text: '"unclosed' }), /kg_search could not parse/)

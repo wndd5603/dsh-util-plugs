@@ -42,12 +42,28 @@ ContainerControl --documented_in--> mh3qqq9xc102
 | `kg_node_upsert` | 建/改节点（按 `graph+id` upsert），`props` 是合并而非覆盖 |
 | `kg_edge_add` | 加一条有向带标签边；端点不存在时自动建占位节点；`props` 合并 |
 | `kg_query` | 从某点向外多跳（递归 CTE），支持 `rel` 过滤、`where` 按**边 props** 过滤、`out/in/both` 方向；返回每跳经过的边的 props |
-| `kg_search` | FTS5 全文检索节点（kind/name/body/props）；**默认走别名扩展** |
-| `kg_alias_upsert` | 教会图谱"几种说法是同一个概念"（`replace: true` 可整组替换） |
-| `kg_alias_list` | 列出别名组，用于审计"这次搜索会扩展成什么" |
+| `kg_search` | FTS5 全文检索节点（kind/name/body/props）；**默认走别名扩展**（`includeWeak` 才带上弱别名） |
+| `kg_alias_upsert` | 教会图谱"几种说法是同一个概念"；`weakAliases` 存下来但默认不参与扩展；`replace: true` 整组替换 |
+| `kg_alias_list` | 列出别名组（强/弱分列），用于审计"这次搜索会扩展成什么" |
 | `kg_alias_remove` | 删除整组或组内单个写法 |
+| `kg_node_delete` | 删节点及**所有触碰它的边**（图是派生索引，必须能删掉重建） |
+| `kg_edge_delete` | 按 `src+rel+dst` 删一条，或只给 `rel` 删一类；只给 `src` 会拒绝（会误删无关边） |
+| `kg_graph_drop` | 整图清空（节点/边/别名），必须 `confirm: true` |
 | `kg_stats` | 节点/边/关系类型/别名组/所有图的数量 |
 | `kg_dump` | 导出 `mermaid` 流程图源码或 `json` |
+
+### 强别名 vs 弱别名（治"召回噪声"）
+
+一个写法可能同时指向几个概念（「坑」既是种植坑也是踩坑），这种叫**弱别名**：
+它照样存进库（不丢信息），但**默认不参与扩展**，否则搜一个词会被另一个概念的记录淹没。
+
+```
+kg_alias_upsert({ canonical: '踩坑', aliases: ['失误'], weakAliases: ['坑'] })
+kg_search({ text: '踩坑' })                  → expanded[0].weakExcluded: ['坑']   ← 明确告知"我扣下了什么"
+kg_search({ text: '踩坑', includeWeak: true }) → 弱别名一并参与
+```
+
+★ 被扣下的词会出现在返回里，而不是静默消失——"少给了什么"必须可见，否则又是一次静默漏检。
 
 ### 别名扩展：治"搜不到"
 

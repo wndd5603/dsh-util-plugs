@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS alias (
   graph TEXT NOT NULL,
   term TEXT NOT NULL,
   canonical TEXT NOT NULL,
+  -- A weak alias is a form that also names other things ("坑" is both a planting
+  -- hole and a pitfall). It is stored, but excluded from expansion unless asked
+  -- for, so one over-broad word cannot flood every result.
+  weak INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (graph, term, canonical)
 );
 CREATE INDEX IF NOT EXISTS alias_term ON alias (graph, term);
@@ -154,20 +158,29 @@ const aliasIndex = (db, graph) => {
   return index
 }
 
-/** All surface forms of the concepts one query token belongs to (one hop, never recursive). */
-const expandTerm = (db, graph, term) => {
+/**
+ * All surface forms of the concepts one query token belongs to (one hop, never
+ * recursive). Weak forms are stored but left out unless `includeWeak` is set,
+ * because they name several things and would otherwise dominate the results.
+ */
+const expandTerm = (db, graph, term, includeWeak = false) => {
   const key = term.toLowerCase()
   const rows = db.prepare(`
-    SELECT DISTINCT other.term AS term, other.canonical AS canonical
+    SELECT DISTINCT other.term AS term, other.canonical AS canonical, other.weak AS weak
     FROM alias AS hit
     JOIN alias AS other ON other.graph = hit.graph AND other.canonical = hit.canonical
     WHERE hit.graph = :graph AND lower(hit.term) = :key
     ORDER BY other.term
   `).all({ graph, key })
   if (rows.length === 0) return null
+  const used = includeWeak ? rows : rows.filter(row => row.weak === 0)
+  if (used.length === 0) return null
+  // Only report what was held back when something actually was.
+  const weakExcluded = includeWeak ? [] : rows.filter(row => row.weak !== 0).map(row => row.term)
   return {
-    canonical: [...new Set(rows.map(row => row.canonical))],
-    aliases: rows.map(row => row.term),
+    canonical: [...new Set(used.map(row => row.canonical))],
+    aliases: used.map(row => row.term),
+    ...weakExcluded.length === 0 ? {} : { weakExcluded },
   }
 }
 
@@ -198,6 +211,14 @@ export function apply(ctx, config) {
   mkdirSync(dirname(file), { recursive: true })
   const db = new DatabaseSync(file)
   db.exec(SCHEMA)
+  {
+    // Databases created before the alias table carried `weak` must gain the
+    // column in place; CREATE TABLE IF NOT EXISTS cannot do that.
+    const columns = db.prepare('PRAGMA table_info(alias)').all()
+    if (!columns.some(column => column.name === 'weak')) {
+      db.exec('ALTER TABLE alias ADD COLUMN weak INTEGER NOT NULL DEFAULT 0')
+    }
+  }
   db.prepare('INSERT INTO meta (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
     .run('schema_version', String(SCHEMA_VERSION))
   ctx.effect(() => () => db.close())
@@ -327,6 +348,7 @@ export function apply(ctx, config) {
     limit: num('Maximum rows (default 10, max 50).'),
     kind: str('Restrict to one node kind.'),
     expand: { type: 'boolean', description: 'Expand terms through the alias table (default true). Set false for an exact, literal query.' },
+    includeWeak: { type: 'boolean', description: 'Also expand weak aliases — forms that name several concepts (default false, because one broad word can flood the results).' },
     graph: str('Graph name; defaults to the configured graph.'),
   }, ['text']), args => {
     const graph = graphOf(args.graph, defaultGraph)
@@ -349,12 +371,12 @@ export function apply(ctx, config) {
       const tokens = text.split(/\s+/u).filter(Boolean)
       const parts = []
       for (const token of tokens) {
-        const expanded = expandTerm(db, graph, token)
+        const expanded = expandTerm(db, graph, token, args.includeWeak === true)
         if (expanded === null) {
           parts.push(buildMatch(token))
           continue
         }
-        expansions.push({ term: token, canonicals: expanded.canonical, aliases: expanded.aliases })
+        expansions.push({ term: token, canonicals: expanded.canonical, aliases: expanded.aliases, ...expanded.weakExcluded === undefined ? {} : { weakExcluded: expanded.weakExcluded } })
         parts.push('(' + expanded.aliases.map(alias => buildMatch(alias)).join(' OR ') + ')')
       }
       match = parts.join(' ')
@@ -383,24 +405,33 @@ export function apply(ctx, config) {
     }
   })
 
-  register(desc('kg_alias_upsert', 'Teach the graph that several surface forms mean the same concept, so kg_search finds all of them. Every term (including the canonical name) becomes searchable and expansion is one hop only. Re-upserting the same canonical adds the new names without dropping existing ones.', {
+  register(desc('kg_alias_upsert', 'Teach the graph that several surface forms mean the same concept, so kg_search finds all of them. Every term (including the canonical name) becomes searchable and expansion is one hop only. Re-upserting the same canonical adds the new names without dropping existing ones. `weakAliases` are stored but excluded from expansion by default, for forms that also name other concepts.', {
     canonical: str('The preferred name of the concept, e.g. "种植坑".'),
-    aliases: arr('Other names that mean it, e.g. ["空坑","坑","slot"].'),
+    aliases: arr('Other names that mean it, e.g. ["空坑","slot"].'),
+    weakAliases: arr('Forms that also name other concepts (e.g. "坑" is a planting hole and a pitfall). Stored, but only used when kg_search is called with includeWeak.'),
     replace: { type: 'boolean', description: 'Replace the group instead of merging into it (default false).' },
     graph: str('Graph name; defaults to the configured graph.'),
   }, ['canonical']), args => {
     const graph = graphOf(args.graph, defaultGraph)
     const canonical = textOf(args.canonical)
     if (canonical === '') throw new Error('canonical is required')
-    const aliases = Array.isArray(args.aliases)
-      ? args.aliases.filter(alias => typeof alias === 'string').map(alias => alias.trim()).filter(Boolean)
+    const list = value => Array.isArray(value)
+      ? value.filter(alias => typeof alias === 'string').map(alias => alias.trim()).filter(Boolean)
       : []
+    const aliases = list(args.aliases)
+    const weakAliases = list(args.weakAliases)
     if (args.replace === true) db.prepare('DELETE FROM alias WHERE graph=? AND canonical=?').run(graph, canonical)
-    const insert = db.prepare('INSERT INTO alias (graph, term, canonical) VALUES (?,?,?) ON CONFLICT(graph, term, canonical) DO NOTHING')
-    insert.run(graph, canonical, canonical)
-    for (const alias of aliases) insert.run(graph, alias, canonical)
-    const members = db.prepare('SELECT term FROM alias WHERE graph=? AND canonical=? ORDER BY term').all(graph, canonical).map(row => row.term)
-    return { ok: true, graph, canonical, terms: members, replaced: args.replace === true }
+    const insert = db.prepare('INSERT INTO alias (graph, term, canonical, weak) VALUES (?,?,?,?) ON CONFLICT(graph, term, canonical) DO UPDATE SET weak=excluded.weak')
+    insert.run(graph, canonical, canonical, 0)
+    for (const alias of aliases) insert.run(graph, alias, canonical, 0)
+    for (const alias of weakAliases) insert.run(graph, alias, canonical, 1)
+    const rows = db.prepare('SELECT term, weak FROM alias WHERE graph=? AND canonical=? ORDER BY weak, term').all(graph, canonical)
+    return {
+      ok: true, graph, canonical,
+      terms: rows.filter(row => row.weak === 0).map(row => row.term),
+      weakTerms: rows.filter(row => row.weak !== 0).map(row => row.term),
+      replaced: args.replace === true,
+    }
   })
 
   register(desc('kg_alias_list', 'List the alias groups of one graph: each canonical concept with every surface form that expands to it. Use it to audit what kg_search will expand before trusting a miss.', {
@@ -410,16 +441,17 @@ export function apply(ctx, config) {
     const graph = graphOf(args.graph, defaultGraph)
     const canonical = textOf(args.canonical)
     const rows = db.prepare(`
-      SELECT canonical, term FROM alias WHERE graph = :graph AND (:canonical = '' OR canonical = :canonical)
-      ORDER BY canonical, term
+      SELECT canonical, term, weak FROM alias WHERE graph = :graph AND (:canonical = '' OR canonical = :canonical)
+      ORDER BY canonical, weak, term
     `).all({ graph, canonical })
     const groups = new Map()
     for (const row of rows) {
-      const members = groups.get(row.canonical)
-      if (members === undefined) groups.set(row.canonical, [row.term])
-      else members.push(row.term)
+      const entry = groups.get(row.canonical) ?? { canonical: row.canonical, terms: [], weakTerms: [] }
+      if (row.weak === 0) entry.terms.push(row.term)
+      else entry.weakTerms.push(row.term)
+      groups.set(row.canonical, entry)
     }
-    const list = [...groups].map(([name, terms]) => ({ canonical: name, terms }))
+    const list = [...groups.values()]
     return { ok: true, graph, groups: list.length, count: list.length, items: list }
   })
 
@@ -438,6 +470,60 @@ export function apply(ctx, config) {
         ? db.prepare('DELETE FROM alias WHERE graph=? AND canonical=?').run(graph, canonical)
         : db.prepare('DELETE FROM alias WHERE graph=? AND term=?').run(graph, term)
     return { ok: true, graph, canonical: canonical === '' ? null : canonical, term: term === '' ? null : term, removed: Number(info.changes ?? 0) }
+  })
+
+  register(desc('kg_node_delete', 'Delete one node and every edge that touches it. A graph is a derived index, so a re-import must be able to remove what the source no longer has.', {
+    id: str('Node id to delete.'),
+    graph: str('Graph name; defaults to the configured graph.'),
+  }, ['id']), args => {
+    const graph = graphOf(args.graph, defaultGraph)
+    const id = textOf(args.id)
+    if (id === '') throw new Error('id is required')
+    const node = db.prepare('DELETE FROM node WHERE graph=? AND id=?').run(graph, id)
+    const edges = db.prepare('DELETE FROM edge WHERE graph=? AND (src=? OR dst=?)').run(graph, id, id)
+    db.prepare('DELETE FROM node_fts WHERE graph=? AND id=?').run(graph, id)
+    return { ok: true, graph, id, nodesRemoved: Number(node.changes ?? 0), edgesRemoved: Number(edges.changes ?? 0) }
+  })
+
+  register(desc('kg_edge_delete', 'Delete edges by exact (src, rel, dst), or every edge of one relation label when only `rel` is given.', {
+    src: str('Source node id.'),
+    rel: str('Relation label.'),
+    dst: str('Target node id.'),
+    graph: str('Graph name; defaults to the configured graph.'),
+  }), args => {
+    const graph = graphOf(args.graph, defaultGraph)
+    const src = textOf(args.src)
+    const rel = textOf(args.rel)
+    const dst = textOf(args.dst)
+    if (src === '' && rel === '' && dst === '') throw new Error('give src+rel+dst, or rel alone')
+    if (src !== '' && dst !== '' && rel !== '') {
+      const info = db.prepare('DELETE FROM edge WHERE graph=? AND src=? AND rel=? AND dst=?').run(graph, src, rel, dst)
+      return { ok: true, graph, removed: Number(info.changes ?? 0), scope: 'one-edge' }
+    }
+    if (rel !== '') {
+      const info = db.prepare('DELETE FROM edge WHERE graph=? AND rel=?').run(graph, rel)
+      return { ok: true, graph, rel, removed: Number(info.changes ?? 0), scope: 'relation' }
+    }
+    throw new Error('deleting by src or dst alone would silently drop unrelated edges; pass rel as well')
+  })
+
+  register(desc('kg_graph_drop', 'Delete an entire graph — its nodes, edges and alias groups — so it can be rebuilt from its source. Requires confirm:true because it is not recoverable.', {
+    graph: str('Graph name to drop.'),
+    confirm: { type: 'boolean', description: 'Must be true; a guard against an accidental drop.' },
+  }, ['graph', 'confirm']), args => {
+    const graph = textOf(args.graph)
+    if (graph === '') throw new Error('graph is required')
+    if (args.confirm !== true) throw new Error('kg_graph_drop requires confirm:true')
+    const nodes = db.prepare('DELETE FROM node WHERE graph=?').run(graph)
+    const edges = db.prepare('DELETE FROM edge WHERE graph=?').run(graph)
+    const aliases = db.prepare('DELETE FROM alias WHERE graph=?').run(graph)
+    db.prepare('DELETE FROM node_fts WHERE graph=?').run(graph)
+    return {
+      ok: true, graph,
+      nodesRemoved: Number(nodes.changes ?? 0),
+      edgesRemoved: Number(edges.changes ?? 0),
+      aliasesRemoved: Number(aliases.changes ?? 0),
+    }
   })
 
   register(desc('kg_stats', 'Counts for one graph: nodes, edges, node kinds and relation labels. Use it to check what has been written before querying.', {
