@@ -1,8 +1,8 @@
 # dsh-util-plugs — DSH 工具箱插件集
 
-A single install that adds eleven independently switchable plugins to DeepSeek Harness.
+A single install that adds twelve independently switchable plugins to DeepSeek Harness.
 
-一次安装，为 DeepSeek Harness 增加 11 个可独立启用的插件。
+一次安装，为 DeepSeek Harness 增加 12 个可独立启用的插件。
 
 > Release policy: **no tag and no release unless the user explicitly asks.** The release script requires `--confirm-release`.
 
@@ -21,6 +21,11 @@ Clean-profile recordings with synthetic data; no live credentials or private pro
 ### What it adds
 
 `dsh-util-plugs` gives DeepSeek Harness context awareness, cross-session messaging with a Web **Agent Hub**, shared boards/tasks, agent homes and teams, persistent agent memory, team coordination, workflows, a workbench overview, automatic file backups, safe host restart and a unified plugin console. Install once, then enable only the plugins you need in Settings → Plugins.
+
+### Unreleased (dev branch; the version number is the author's call)
+
+- **`knowledge-graph`: the twelfth plugin row** (new). Nodes, labelled directed edges and FTS5 full-text search in one SQLite file, stored through Node 24's built-in `node:sqlite` — so the bundle keeps **zero npm dependencies**. Six tools: `kg_node_upsert`, `kg_edge_add`, `kg_query` (multi-hop, depth cap 6, cycles cut per path), `kg_search`, `kg_stats`, `kg_dump` (Mermaid or JSON).
+- **Chinese text is searchable**: FTS5's `unicode61` treats a run of CJK as a single token, so the row indexes CJK per character and turns a CJK query into an adjacent-token phrase; "光标穿透" therefore hits. ASCII and `OR` / `-term` syntax pass through unchanged.
 
 ### What is new in 2026.11.17-97 (dev)
 
@@ -98,9 +103,9 @@ Clean-profile recordings with synthetic data; no live credentials or private pro
 dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.2
 ```
 
-The package is self-contained: all eleven runtime plugins live under `vendor/`; no npm publish is required.
+The package is self-contained: all twelve runtime plugins live under `vendor/`; no npm publish is required.
 
-### The eleven plugins
+### The twelve plugins
 
 | Plugin | What it adds | Docs |
 |---|---|---|
@@ -109,6 +114,7 @@ The package is self-contained: all eleven runtime plugins live under `vendor/`; 
 | `bulletin-board` | Shared boards/tasks with owner/CAS, statuses, dependencies, search, pagination and digest. | [`vendor/bulletin-board/README.md`](vendor/bulletin-board/README.md) |
 | `agent-apartment` | Agent homes/AGENTS.md, leases, teams/memberships, task roles, experience, root migration/backup/restore. | [`vendor/agent-apartment/README.md`](vendor/agent-apartment/README.md) |
 | `agent-memory` | Persistent SQLite memory with remember/search/list/forget/status. | [`vendor/agent-memory/README.md`](vendor/agent-memory/README.md) |
+| `knowledge-graph` | Local node/edge graph on `node:sqlite` (zero npm deps): upsert, traversal, FTS5 search, Mermaid export. | [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md) |
 | `team-bus` | Session network, aliases, meeting registry/permissions/CAS, shared pitfalls and coordination skills. | [`vendor/team-bus/README.md`](vendor/team-bus/README.md) |
 | `agent-workflows` | Team Coordinator and Prompt Studio workflow tools. | [`vendor/agent-workflows/README.md`](vendor/agent-workflows/README.md) |
 | `workbench-bundle` | Read-only `workbench_status()` overview and first-turn capability pointer. | [`vendor/workbench-bundle/README.md`](vendor/workbench-bundle/README.md) |
@@ -164,7 +170,12 @@ MIT © 2026 wndd5603
 
 ### 这个安装包增加什么
 
-`dsh-util-plugs` 一次安装，为 DeepSeek Harness 增加 **11 个**可独立启用的插件：上下文感知、带 Web **协作网络**的跨会话消息、公告栏/任务板、智能体公寓、持久记忆、团队协作、智能体工作流、工作台总览、自动备份、安全宿主重启和统一插件控制台。安装后在「设置 → 插件」中按需启用。
+`dsh-util-plugs` 一次安装，为 DeepSeek Harness 增加 **12 个**可独立启用的插件：上下文感知、带 Web **协作网络**的跨会话消息、公告栏/任务板、智能体公寓、持久记忆、**本地知识图谱**、团队协作、智能体工作流、工作台总览、自动备份、安全宿主重启和统一插件控制台。安装后在「设置 → 插件」中按需启用。
+
+### 未发布（dev 分支；版本号由作者决定）
+
+- **`knowledge-graph`：第 12 个插件项**（新增）。节点 + 带标签有向边 + FTS5 全文检索，存储用 Node 24 内置的 `node:sqlite`，因此仍保持**零 npm 依赖**。六个工具：`kg_node_upsert` / `kg_edge_add` / `kg_query`（多跳，深度上限 6，环路按路径切断）/ `kg_search` / `kg_stats` / `kg_dump`（Mermaid 或 JSON）。
+- **中文可检索**：FTS5 的 `unicode61` 把整段中文当一个 token，本插件索引时按字加空格、查询时把中文串变成相邻 token 短语，因此"光标穿透"能命中；ASCII 与 `OR`/`-term` 语法原样保留。
 
 ### 2026.11.17-97 新增
 

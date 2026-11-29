@@ -1,0 +1,71 @@
+# dsh-knowledge-graph — 智能体用的本地知识图谱
+
+给 agent 一张**可写、可遍历、可检索**的图，而不是再开一个文档堆。节点、带标签的有向边、全文检索都在一个 SQLite 文件里。
+
+## Why it exists
+
+`agent-memory` 存的是 **键值 + 内容匹配**：能回答"我记得什么"，不能回答"它和什么相连"。
+一个复杂项目（例如一个游戏的教学系统）真正要查的是**关系**：
+
+```
+容器节点控件 --exposes--> ContainerControl
+容器节点控件 --alternative_to--> 图片控件
+ContainerControl --documented_in--> mh3qqq9xc102
+```
+
+这类问题需要边表与多跳遍历，KV 做不到。
+
+## Storage
+
+- **`node:sqlite`（Node 24 内置）** —— 本包因此保持 **zero npm dependencies**：没有原生编译、没有安装步骤。
+- 一个数据库文件承载多个图；`graph` 列做隔离，两个项目可共用一台机器而不会串。
+- 位置：`$DSH_HOME/knowledge-graph/graph.sqlite`（默认 `~/.dsh/knowledge-graph/graph.sqlite`），
+  可用环境变量 `DSH_KNOWLEDGE_GRAPH_DB` 覆盖。
+- 表：`node` / `edge` / `node_fts`（FTS5）/ `meta`。
+
+## Tools
+
+| 工具 | 用途 |
+|---|---|
+| `kg_node_upsert` | 建/改节点（按 `graph+id` upsert），`props` 是合并而非覆盖 |
+| `kg_edge_add` | 加一条有向带标签边；端点不存在时自动建占位节点 |
+| `kg_query` | 从某点向外多跳（递归 CTE），支持 `rel` 过滤与 `out/in/both` 方向 |
+| `kg_search` | FTS5 全文检索节点（kind/name/body/props） |
+| `kg_stats` | 节点/边/关系类型/所有图的数量 |
+| `kg_dump` | 导出 `mermaid` 流程图源码或 `json` |
+
+### 中文检索：为什么能搜到
+
+FTS5 的 `unicode61` 会把一整段中文当成**一个** token，导致"光标"搜不到
+"屏蔽区域内光标事件穿透"。本插件在索引时把每个 CJK 字符用空格分开，查询时把
+CJK 串变成**相邻 token 短语**，因此多字中文等同于子串匹配；ASCII 与 FTS5 语法
+（`OR`、`-term`、引号短语）原样保留。返回的 snippet 会再拼回连续中文。
+
+### 遍历的边界
+
+- 深度上限 **6**，结果上限 500 条（超出时 `truncated: true`）。
+- 环路按**路径**切断：同一路径上不重复访问，自引用图也能终止。
+- `direction: "in"` 走反向边（`src`/`dst` 互换），`both` 取两个方向的并集。
+
+## Example
+
+```js
+kg_node_upsert({ id: 'container-control', name: '容器节点控件', kind: 'control',
+                 body: '屏蔽区域内光标事件穿透：容器节点内的点击事件不会穿透到界面外' })
+kg_edge_add({ src: 'container-control', rel: 'exposes', dst: 'ContainerControl' })
+kg_query({ start: 'container-control', depth: 2 })
+kg_search({ text: '光标穿透' })
+kg_dump({ format: 'mermaid' })
+```
+
+## Limits
+
+- 不是向量库：没有语义相似度，只有词法（FTS5）与结构（边）检索。
+- 不做实体抽取：节点与边由调用方（agent 或脚本）写入，本插件不"自动读文档建图"。
+- Mermaid 导出的 `n0`/`n1` 是**本次导出内**的键，`keyMap` 给出回原 id 的映射。
+
+## Self-test
+
+```bash
+node scripts/test-knowledge-graph.mjs   # 6 tools, 遍历/方向/过滤/FTS/环/自动建点
+```

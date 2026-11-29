@@ -40,3 +40,7 @@
         allowRealRestart: false
     - id: plugin-console
       name: dsh-util-plugs/plugins/plugin-console
+    - id: knowledge-graph
+      name: dsh-util-plugs/plugins/knowledge-graph
+      config:
+        graph: default
