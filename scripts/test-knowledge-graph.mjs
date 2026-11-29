@@ -21,7 +21,7 @@ mod.apply(ctx, { graph: 'smoke' })
 
 const call = (name, args) => tools.get(name).execute(args, {})
 
-assert.deepEqual([...tools.keys()].sort(), ['kg_dump', 'kg_edge_add', 'kg_node_upsert', 'kg_query', 'kg_search', 'kg_stats'])
+assert.deepEqual([...tools.keys()].sort(), ['kg_alias_list', 'kg_alias_remove', 'kg_alias_upsert', 'kg_dump', 'kg_edge_add', 'kg_node_upsert', 'kg_query', 'kg_search', 'kg_stats'])
 
 // Graph: container-control --has_toggle--> cursor-passthrough? Use a realistic slice.
 call('kg_node_upsert', { id: 'container-control', name: '容器节点控件', kind: 'control', body: '屏蔽区域内光标事件穿透：容器节点内的点击事件不会穿透到界面外' })
@@ -76,6 +76,43 @@ assert.deepEqual(fromAgents.reached.map(r => r.id), ['doc-agents'], 'where filte
 assert.equal(fromAgents.reached[0].edgeProps.line, 42, 'reached nodes carry the traversed edge props')
 const anySource = call('kg_query', { start: 'container-control', depth: 1, rel: 'documented_in' })
 assert.equal(anySource.reached.length, 2, 'without where both documented_in edges are walked')
+
+// --- alias expansion: the recall problem grep cannot solve --------------------
+// A node only ever says "空坑"; the reader asks for "种植坑". Without expansion the
+// search misses it entirely, which is exactly the failure the row exists to fix.
+call('kg_node_upsert', { id: 'slot-basic', kind: 'mechanism', name: '空坑种植', body: '空坑只能种一株，收获后重新变空' })
+const literal = call('kg_search', { text: '种植坑', expand: false })
+assert.equal(literal.results.length, 0, 'without expansion the synonym is invisible')
+
+call('kg_alias_upsert', { canonical: '种植坑', aliases: ['空坑', '坑', 'slot'] })
+const expanded = call('kg_search', { text: '种植坑' })
+assert.ok(expanded.results.some(r => r.id === 'slot-basic'), 'expansion reaches the node that only says 空坑')
+assert.equal(expanded.expanded.length, 1)
+assert.deepEqual(expanded.expanded[0].canonicals, ['种植坑'])
+assert.ok(expanded.expanded[0].aliases.includes('空坑'), 'response names the surface forms it used')
+
+// One surface form in two concepts must keep both meanings.
+call('kg_alias_upsert', { canonical: '防御树', aliases: ['树', 'turretTree'] })
+call('kg_alias_upsert', { canonical: '繁殖树', aliases: ['树', 'breedingTree'] })
+const shared = call('kg_search', { text: '树' })
+assert.deepEqual(shared.expanded[0].canonicals.sort(), ['繁殖树', '防御树'], 'a shared surface form expands to both concepts')
+
+// Expansion is one hop: 坑 -> 种植坑, never onwards into 种植坑's own neighbours.
+const groups = call('kg_alias_list', {})
+assert.equal(groups.count, 3)
+assert.deepEqual(groups.items.find(g => g.canonical === '种植坑').terms.sort(), ['slot', '空坑', '坑', '种植坑'].sort())
+
+// Operator queries keep their own semantics instead of being rewritten.
+const operatorQuery = call('kg_search', { text: '空坑 OR 种植' })
+assert.equal(operatorQuery.expansionSkipped, 'operator-query')
+assert.deepEqual(operatorQuery.expanded, [])
+
+// replace=true drops the old group instead of merging into it.
+call('kg_alias_upsert', { canonical: '种植坑', aliases: ['slot'], replace: true })
+assert.deepEqual(call('kg_alias_list', { canonical: '种植坑' }).items[0].terms.sort(), ['slot', '种植坑'].sort())
+const removed = call('kg_alias_remove', { canonical: '繁殖树' })
+assert.ok(removed.removed >= 2)
+assert.equal(call('kg_stats', {}).aliasGroups, 2)
 
 // Malformed FTS syntax surfaces a usable message, not a raw parser error.
 assert.throws(() => call('kg_search', { text: '"unclosed' }), /kg_search could not parse/)

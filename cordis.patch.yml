@@ -42,9 +42,8 @@
       name: dsh-util-plugs/plugins/plugin-console
     - id: knowledge-graph
       name: dsh-util-plugs/plugins/knowledge-graph
-      # Shipped disabled: the graph approach was evaluated and deferred, so this
-      # row must not mount silently. Delete this line to enable it; see
-      # vendor/knowledge-graph/README.md for the conditions.
-      disabled: true
+      # Recall layer: FTS5 over node text with CJK tokenisation, plus alias
+      # expansion so one name finds every surface form of the concept. This is
+      # the case keyword grep cannot cover: its failure mode is a miss, not noise.
       config:
         graph: default

@@ -34,9 +34,9 @@ check(new Set(ids).size === ids.length, 'row ids must be unique')
 const rootRows = [...patch.matchAll(/^\s*- id: [a-z0-9-]+\n\s+name: dsh-util-plugs$/gmu)]
 check(rootRows.length === 1, 'exactly one row must mount the package root (dsh.client visibility), got ' + String(rootRows.length))
 
-// A row that ships disabled must say so where a reader looks, otherwise "12 rows
-// but 11 plugins" reads as a broken install.
-const DISABLED_ROWS = ['knowledge-graph']
+// A row that ships disabled must say so where a reader looks, otherwise "N rows
+// but N-1 plugins" reads as a broken install. Empty today: every row mounts.
+const DISABLED_ROWS = []
 for (const id of DISABLED_ROWS) {
   check(new RegExp(`- id: ${id}\\n\\s+name: [^\\n]+\\n(?:\\s+#[^\\n]*\\n)*\\s+disabled: true`, 'u').test(patch),
     `row ${id} must be disabled: true in cordis.patch.yml`)

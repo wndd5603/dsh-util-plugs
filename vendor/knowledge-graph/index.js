@@ -54,6 +54,13 @@ CREATE INDEX IF NOT EXISTS edge_dst ON edge (graph, dst, rel);
 CREATE VIRTUAL TABLE IF NOT EXISTS node_fts USING fts5(
   graph UNINDEXED, id UNINDEXED, text, tokenize = 'unicode61'
 );
+CREATE TABLE IF NOT EXISTS alias (
+  graph TEXT NOT NULL,
+  term TEXT NOT NULL,
+  canonical TEXT NOT NULL,
+  PRIMARY KEY (graph, term, canonical)
+);
+CREATE INDEX IF NOT EXISTS alias_term ON alias (graph, term);
 `
 
 const now = () => Date.now()
@@ -96,6 +103,7 @@ const desc = (name, description, properties = {}, required = []) => ({
 
 const str = description => ({ type: 'string', description })
 const num = description => ({ type: 'number', description })
+const arr = description => ({ type: 'array', items: { type: 'string' }, description })
 const obj = description => ({ type: 'object', additionalProperties: true, description })
 
 /** Normalise a caller-supplied graph name, falling back to the configured default. */
@@ -126,6 +134,42 @@ const fromSearchable = text => text.replace(CJK_JOIN, '$1')
  * "光 标 穿 透" while ASCII words and FTS5 operators (OR, NOT, -term) pass through.
  */
 const buildMatch = text => text.replace(new RegExp(`[${CJK}]+`, 'g'), run => `"${run.split('').join(' ')}"`)
+
+const FTS_SYNTAX = /["*()]|\b(?:OR|AND|NOT)\b|(?:^|\s)-\w/u
+
+/**
+ * Read the alias groups of one graph as `Map<lowercasedTerm, {canonical, speakers:Set}>`.
+ * A term may belong to several concepts ("树" is both a defence tree and a breeding
+ * tree), so the value holds every canonical it maps to.
+ */
+const aliasIndex = (db, graph) => {
+  const rows = db.prepare('SELECT term, canonical FROM alias WHERE graph=?').all(graph)
+  const index = new Map()
+  for (const row of rows) {
+    const key = row.term.toLowerCase()
+    const entry = index.get(key)
+    if (entry === undefined) index.set(key, { canonical: row.canonical, canonicals: new Set([row.canonical]) })
+    else entry.canonicals.add(row.canonical)
+  }
+  return index
+}
+
+/** All surface forms of the concepts one query token belongs to (one hop, never recursive). */
+const expandTerm = (db, graph, term) => {
+  const key = term.toLowerCase()
+  const rows = db.prepare(`
+    SELECT DISTINCT other.term AS term, other.canonical AS canonical
+    FROM alias AS hit
+    JOIN alias AS other ON other.graph = hit.graph AND other.canonical = hit.canonical
+    WHERE hit.graph = :graph AND lower(hit.term) = :key
+    ORDER BY other.term
+  `).all({ graph, key })
+  if (rows.length === 0) return null
+  return {
+    canonical: [...new Set(rows.map(row => row.canonical))],
+    aliases: rows.map(row => row.term),
+  }
+}
 
 /** Index one node's searchable text; the rowid is the node's rowid so updates replace cleanly. */
 const reindexNode = (db, graph, id) => {
@@ -278,10 +322,11 @@ export function apply(ctx, config) {
     }
   })
 
-  register(desc('kg_search', 'Full-text search (SQLite FTS5) over node kind/name/body/props. Returns the best-matching nodes of one graph.', {
+  register(desc('kg_search', 'Full-text search (SQLite FTS5) over node kind/name/body/props. Query terms are expanded through the graph\u2019s alias table, so searching one name of a concept also finds its other names; the response reports which terms were used.', {
     text: str('Search terms; FTS5 syntax is supported (quotes for phrases, OR, -exclusion).'),
     limit: num('Maximum rows (default 10, max 50).'),
     kind: str('Restrict to one node kind.'),
+    expand: { type: 'boolean', description: 'Expand terms through the alias table (default true). Set false for an exact, literal query.' },
     graph: str('Graph name; defaults to the configured graph.'),
   }, ['text']), args => {
     const graph = graphOf(args.graph, defaultGraph)
@@ -290,7 +335,30 @@ export function apply(ctx, config) {
     const requested = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.trunc(args.limit) : 10
     const limit = Math.min(Math.max(requested, 1), 50)
     const kind = textOf(args.kind)
-    const match = buildMatch(text)
+    const wantsExpand = args.expand !== false
+    const expansions = []
+    let match
+    let expansionSkipped = null
+    if (!wantsExpand) match = buildMatch(text)
+    else if (FTS_SYNTAX.test(text)) {
+      // An operator query has its own intentional semantics; rewriting it through
+      // aliases would silently change what the caller asked for.
+      match = buildMatch(text)
+      expansionSkipped = 'operator-query'
+    } else {
+      const tokens = text.split(/\s+/u).filter(Boolean)
+      const parts = []
+      for (const token of tokens) {
+        const expanded = expandTerm(db, graph, token)
+        if (expanded === null) {
+          parts.push(buildMatch(token))
+          continue
+        }
+        expansions.push({ term: token, canonicals: expanded.canonical, aliases: expanded.aliases })
+        parts.push('(' + expanded.aliases.map(alias => buildMatch(alias)).join(' OR ') + ')')
+      }
+      match = parts.join(' ')
+    }
     let rows
     try {
       rows = db.prepare(`
@@ -305,9 +373,71 @@ export function apply(ctx, config) {
       // with a usable message rather than a raw parser error.
       throw new Error(`kg_search could not parse "${text}": ${error.message}`)
     }
-    return { ok: true, graph, text, match, kind: kind === '' ? null : kind, results: rows.map(row => ({
-      id: row.id, kind: row.kind ?? '', name: row.name ?? '', snippet: fromSearchable(row.snippet), score: row.score,
-    })) }
+    return {
+      ok: true, graph, text, match, kind: kind === '' ? null : kind,
+      expanded: expansions,
+      expansionSkipped,
+      results: rows.map(row => ({
+        id: row.id, kind: row.kind ?? '', name: row.name ?? '', snippet: fromSearchable(row.snippet), score: row.score,
+      })),
+    }
+  })
+
+  register(desc('kg_alias_upsert', 'Teach the graph that several surface forms mean the same concept, so kg_search finds all of them. Every term (including the canonical name) becomes searchable and expansion is one hop only. Re-upserting the same canonical adds the new names without dropping existing ones.', {
+    canonical: str('The preferred name of the concept, e.g. "种植坑".'),
+    aliases: arr('Other names that mean it, e.g. ["空坑","坑","slot"].'),
+    replace: { type: 'boolean', description: 'Replace the group instead of merging into it (default false).' },
+    graph: str('Graph name; defaults to the configured graph.'),
+  }, ['canonical']), args => {
+    const graph = graphOf(args.graph, defaultGraph)
+    const canonical = textOf(args.canonical)
+    if (canonical === '') throw new Error('canonical is required')
+    const aliases = Array.isArray(args.aliases)
+      ? args.aliases.filter(alias => typeof alias === 'string').map(alias => alias.trim()).filter(Boolean)
+      : []
+    if (args.replace === true) db.prepare('DELETE FROM alias WHERE graph=? AND canonical=?').run(graph, canonical)
+    const insert = db.prepare('INSERT INTO alias (graph, term, canonical) VALUES (?,?,?) ON CONFLICT(graph, term, canonical) DO NOTHING')
+    insert.run(graph, canonical, canonical)
+    for (const alias of aliases) insert.run(graph, alias, canonical)
+    const members = db.prepare('SELECT term FROM alias WHERE graph=? AND canonical=? ORDER BY term').all(graph, canonical).map(row => row.term)
+    return { ok: true, graph, canonical, terms: members, replaced: args.replace === true }
+  })
+
+  register(desc('kg_alias_list', 'List the alias groups of one graph: each canonical concept with every surface form that expands to it. Use it to audit what kg_search will expand before trusting a miss.', {
+    canonical: str('Only this concept; omitted lists every group.'),
+    graph: str('Graph name; defaults to the configured graph.'),
+  }), args => {
+    const graph = graphOf(args.graph, defaultGraph)
+    const canonical = textOf(args.canonical)
+    const rows = db.prepare(`
+      SELECT canonical, term FROM alias WHERE graph = :graph AND (:canonical = '' OR canonical = :canonical)
+      ORDER BY canonical, term
+    `).all({ graph, canonical })
+    const groups = new Map()
+    for (const row of rows) {
+      const members = groups.get(row.canonical)
+      if (members === undefined) groups.set(row.canonical, [row.term])
+      else members.push(row.term)
+    }
+    const list = [...groups].map(([name, terms]) => ({ canonical: name, terms }))
+    return { ok: true, graph, groups: list.length, count: list.length, items: list }
+  })
+
+  register(desc('kg_alias_remove', 'Remove one alias group (all of its names) or a single surface form from a group.', {
+    canonical: str('Concept whose group to remove (removes the whole group).'),
+    term: str('Remove only this surface form; with `canonical`, removes just that pair.'),
+    graph: str('Graph name; defaults to the configured graph.'),
+  }), args => {
+    const graph = graphOf(args.graph, defaultGraph)
+    const canonical = textOf(args.canonical)
+    const term = textOf(args.term)
+    if (canonical === '' && term === '') throw new Error('canonical or term is required')
+    const info = canonical !== '' && term !== ''
+      ? db.prepare('DELETE FROM alias WHERE graph=? AND canonical=? AND term=?').run(graph, canonical, term)
+      : canonical !== ''
+        ? db.prepare('DELETE FROM alias WHERE graph=? AND canonical=?').run(graph, canonical)
+        : db.prepare('DELETE FROM alias WHERE graph=? AND term=?').run(graph, term)
+    return { ok: true, graph, canonical: canonical === '' ? null : canonical, term: term === '' ? null : term, removed: Number(info.changes ?? 0) }
   })
 
   register(desc('kg_stats', 'Counts for one graph: nodes, edges, node kinds and relation labels. Use it to check what has been written before querying.', {
@@ -319,6 +449,8 @@ export function apply(ctx, config) {
     const kinds = db.prepare("SELECT kind, COUNT(*) AS n FROM node WHERE graph=? AND kind<>'' GROUP BY kind ORDER BY n DESC").all(graph)
     const rels = db.prepare('SELECT rel, COUNT(*) AS n FROM edge WHERE graph=? GROUP BY rel ORDER BY n DESC').all(graph)
     const graphs = db.prepare('SELECT graph, COUNT(*) AS n FROM node GROUP BY graph ORDER BY n DESC').all()
+    const aliasGroups = db.prepare('SELECT COUNT(DISTINCT canonical) AS n FROM alias WHERE graph=?').get(graph).n
+    const aliasTerms = db.prepare('SELECT COUNT(*) AS n FROM alias WHERE graph=?').get(graph).n
     return {
       ok: true,
       graph,
@@ -326,6 +458,8 @@ export function apply(ctx, config) {
       edges,
       kinds: Object.fromEntries(kinds.map(row => [row.kind, row.n])),
       relations: Object.fromEntries(rels.map(row => [row.rel, row.n])),
+      aliasGroups,
+      aliasTerms,
       allGraphs: graphs.map(row => ({ graph: row.graph, nodes: row.n })),
       dbPath: file,
     }
