@@ -105,6 +105,8 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.2
 
 The package is self-contained: all twelve runtime plugins live under `vendor/`; no npm publish is required.
 
+> **Eleven of the twelve rows mount by default.** `knowledge-graph` ships with `disabled: true`, so seeing twelve rows and eleven running plugins after install is expected, not a mis-install. It is kept because it is a tested option (56/56, zero dependencies) and disabled because a targeted evaluation showed the intended problem was *reference rot*, not missing relationships; see [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md) for the re-enable conditions.
+
 ### The twelve plugins
 
 | Plugin | What it adds | Docs |
@@ -114,7 +116,7 @@ The package is self-contained: all twelve runtime plugins live under `vendor/`; 
 | `bulletin-board` | Shared boards/tasks with owner/CAS, statuses, dependencies, search, pagination and digest. | [`vendor/bulletin-board/README.md`](vendor/bulletin-board/README.md) |
 | `agent-apartment` | Agent homes/AGENTS.md, leases, teams/memberships, task roles, experience, root migration/backup/restore. | [`vendor/agent-apartment/README.md`](vendor/agent-apartment/README.md) |
 | `agent-memory` | Persistent SQLite memory with remember/search/list/forget/status. | [`vendor/agent-memory/README.md`](vendor/agent-memory/README.md) |
-| `knowledge-graph` | Local node/edge graph on `node:sqlite` (zero npm deps): upsert, traversal, FTS5 search, Mermaid export. | [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md) |
+| `knowledge-graph` | **Shipped disabled.** Local node/edge graph on `node:sqlite` (zero npm deps): upsert, traversal, FTS5 search, Mermaid export. | [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md) |
 | `team-bus` | Session network, aliases, meeting registry/permissions/CAS, shared pitfalls and coordination skills. | [`vendor/team-bus/README.md`](vendor/team-bus/README.md) |
 | `agent-workflows` | Team Coordinator and Prompt Studio workflow tools. | [`vendor/agent-workflows/README.md`](vendor/agent-workflows/README.md) |
 | `workbench-bundle` | Read-only `workbench_status()` overview and first-turn capability pointer. | [`vendor/workbench-bundle/README.md`](vendor/workbench-bundle/README.md) |
@@ -171,6 +173,8 @@ MIT © 2026 wndd5603
 ### 这个安装包增加什么
 
 `dsh-util-plugs` 一次安装，为 DeepSeek Harness 增加 **12 个**可独立启用的插件：上下文感知、带 Web **协作网络**的跨会话消息、公告栏/任务板、智能体公寓、持久记忆、**本地知识图谱**、团队协作、智能体工作流、工作台总览、自动备份、安全宿主重启和统一插件控制台。安装后在「设置 → 插件」中按需启用。
+
+> **12 个插件项里默认只挂载 11 个。** `knowledge-graph` 带 `disabled: true` 随包发布，所以装完看到 12 项、实际跑 11 个是**预期行为**，不是装错。保留它是因为实现已通过全部测试（零依赖），关闭它是因为一次针对性调研表明真正的问题是**引用腐烂**而非缺少关系；重新启用的条件见 [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md)。
 
 ### 未发布（dev 分支；版本号由作者决定）
 

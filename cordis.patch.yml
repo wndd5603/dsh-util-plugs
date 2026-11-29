@@ -42,5 +42,9 @@
       name: dsh-util-plugs/plugins/plugin-console
     - id: knowledge-graph
       name: dsh-util-plugs/plugins/knowledge-graph
+      # Shipped disabled: the graph approach was evaluated and deferred, so this
+      # row must not mount silently. Delete this line to enable it; see
+      # vendor/knowledge-graph/README.md for the conditions.
+      disabled: true
       config:
         graph: default
