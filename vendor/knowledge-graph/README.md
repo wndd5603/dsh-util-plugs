@@ -42,7 +42,7 @@ ContainerControl --documented_in--> mh3qqq9xc102
 | `kg_node_upsert` | 建/改节点（按 `graph+id` upsert），`props` 是合并而非覆盖 |
 | `kg_edge_add` | 加一条有向带标签边；端点不存在时自动建占位节点；`props` 合并 |
 | `kg_query` | 从某点向外多跳（递归 CTE），支持 `rel` 过滤、`where` 按**边 props** 过滤、`out/in/both` 方向；返回每跳经过的边的 props |
-| `kg_search` | FTS5 全文检索节点（kind/name/body/props）；**默认走别名扩展**（`includeWeak` 才带上弱别名） |
+| `kg_search` | FTS5 全文检索节点（kind/name/body/props）；**默认走别名扩展**（`includeWeak` 才带上弱别名）；返回 `total`（命中总数）与 `returned`（本页条数） |
 | `kg_alias_upsert` | 教会图谱"几种说法是同一个概念"；`weakAliases` 存下来但默认不参与扩展；`replace: true` 整组替换 |
 | `kg_alias_list` | 列出别名组（强/弱分列），用于审计"这次搜索会扩展成什么" |
 | `kg_alias_remove` | 删除整组或组内单个写法 |
@@ -64,6 +64,11 @@ kg_search({ text: '踩坑', includeWeak: true }) → 弱别名一并参与
 ```
 
 ★ 被扣下的词会出现在返回里，而不是静默消失——"少给了什么"必须可见，否则又是一次静默漏检。
+
+★ `weakExcluded` 是 **used 的补集**，不是"所有弱别名"：同一个词可能在甲组是弱、在乙组是
+正经名字（如「门禁」既属 `preflight` 的弱别名，又是 `门禁` 组的 canonical）。若按
+"所有弱别名"上报，就会出现**同一个词既在被搜索、又被声明已排除**的自相矛盾。
+这个问题是真实数据暴露的，测试里保留了它（`test-knowledge-graph.mjs` 的"门禁"用例）。
 
 ### 别名扩展：治"搜不到"
 

@@ -146,6 +146,25 @@ const dropped = call('kg_graph_drop', { graph: 'smoke', confirm: true })
 assert.ok(dropped.nodesRemoved > 0 && dropped.aliasesRemoved > 0)
 assert.equal(call('kg_stats', {}).nodes, 0, 'drop empties the graph so a re-import starts clean')
 
+// --- weakExcluded must be the complement of what was used ---------------------
+// "门禁" is weak in one group and canonical in another; reporting it as excluded
+// while also searching it is self-contradictory (this came from real data).
+call('kg_alias_upsert', { canonical: 'preflight', aliases: ['preflight.js'], weakAliases: ['门禁'] })
+call('kg_alias_upsert', { canonical: '门禁', aliases: ['判据', '断言'] })
+const both = call('kg_search', { text: '门禁' })
+assert.ok(both.expanded[0].aliases.includes('门禁'), 'the strong meaning still searches the word')
+assert.equal(both.expanded[0].weakExcluded, undefined, 'a term being used must not be reported as excluded')
+
+// --- total: recall is a number, not a page -----------------------------------
+call('kg_node_upsert', { id: 'recall-a', kind: 'doc', name: '召回甲', body: '同一个词 召回 出现' })
+call('kg_node_upsert', { id: 'recall-b', kind: 'doc', name: '召回乙', body: '同一个词 召回 出现' })
+const paged = call('kg_search', { text: '召回', limit: 1 })
+assert.equal(paged.returned, 1)
+assert.equal(paged.total, 2, 'total reports every match while results stays at the limit')
+const all = call('kg_search', { text: '召回', limit: 10 })
+assert.equal(all.total, 2)
+assert.equal(all.returned, 2)
+
 // Malformed FTS syntax surfaces a usable message, not a raw parser error.
 assert.throws(() => call('kg_search', { text: '"unclosed' }), /kg_search could not parse/)
 

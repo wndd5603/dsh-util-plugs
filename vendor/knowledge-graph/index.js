@@ -184,8 +184,11 @@ const expandTerm = (db, graph, term, includeWeak = false) => {
   if (rows.length === 0) return null
   const used = includeWeak ? rows : rows.filter(row => row.weak === 0)
   if (used.length === 0) return null
-  // Only report what was held back when something actually was.
-  const weakExcluded = includeWeak ? [] : rows.filter(row => row.weak !== 0).map(row => row.term)
+  // `weakExcluded` is the COMPLEMENT of what was used, not "every weak form":
+  // a term can be weak in one group and canonical in another ("门禁"), and
+  // reporting it as excluded while also using it is self-contradictory.
+  const usedTerms = new Set(used.map(row => row.term))
+  const weakExcluded = rows.filter(row => !usedTerms.has(row.term)).map(row => row.term)
   return {
     canonical: [...new Set(used.map(row => row.canonical))],
     aliases: used.map(row => row.term),
@@ -391,6 +394,7 @@ export function apply(ctx, config) {
       match = parts.join(' ')
     }
     let rows
+    let total
     try {
       rows = db.prepare(`
         SELECT node.id AS id, node.kind AS kind, node.name AS name,
@@ -399,6 +403,13 @@ export function apply(ctx, config) {
         WHERE node_fts.graph = :graph AND node_fts.text MATCH :q AND (:kind = '' OR node.kind = :kind)
         ORDER BY score LIMIT :limit
       `).all({ graph, q: match, kind, limit })
+      // Recall is reported as a number, so the caller needs the match count and
+      // not just the page it happened to receive.
+      total = db.prepare(`
+        SELECT COUNT(*) AS n
+        FROM node_fts JOIN node ON node.graph = node_fts.graph AND node.id = node_fts.id
+        WHERE node_fts.graph = :graph AND node_fts.text MATCH :q AND (:kind = '' OR node.kind = :kind)
+      `).get({ graph, q: match, kind }).n
     } catch (error) {
       // FTS5 rejects malformed queries; an author-written graph should answer
       // with a usable message rather than a raw parser error.
@@ -408,6 +419,8 @@ export function apply(ctx, config) {
       ok: true, graph, text, match, kind: kind === '' ? null : kind,
       expanded: expansions,
       expansionSkipped,
+      total,
+      returned: rows.length,
       results: rows.map(row => ({
         id: row.id, kind: row.kind ?? '', name: row.name ?? '', snippet: fromSearchable(row.snippet), score: row.score,
       })),
