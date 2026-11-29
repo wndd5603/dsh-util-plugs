@@ -28,11 +28,26 @@ ContainerControl --documented_in--> mh3qqq9xc102
 | 工具 | 用途 |
 |---|---|
 | `kg_node_upsert` | 建/改节点（按 `graph+id` upsert），`props` 是合并而非覆盖 |
-| `kg_edge_add` | 加一条有向带标签边；端点不存在时自动建占位节点 |
-| `kg_query` | 从某点向外多跳（递归 CTE），支持 `rel` 过滤与 `out/in/both` 方向 |
+| `kg_edge_add` | 加一条有向带标签边；端点不存在时自动建占位节点；`props` 合并 |
+| `kg_query` | 从某点向外多跳（递归 CTE），支持 `rel` 过滤、`where` 按**边 props** 过滤、`out/in/both` 方向；返回每跳经过的边的 props |
 | `kg_search` | FTS5 全文检索节点（kind/name/body/props） |
 | `kg_stats` | 节点/边/关系类型/所有图的数量 |
 | `kg_dump` | 导出 `mermaid` 流程图源码或 `json` |
+
+### 按边的 props 过滤
+
+`kg_query({ start, rel, where })` 里的 `where` 是**精确匹配**的边 props 键值对，
+用于回答"只走来源可信的那几条边"：
+
+```js
+kg_edge_add({ src: 'container-control', rel: 'documented_in', dst: 'doc-agents',
+              props: { source: 'AGENTS.md', line: 42 } })
+kg_query({ start: 'container-control', rel: 'documented_in', where: { source: 'AGENTS.md' } })
+// → reached[0].edgeProps.line === 42
+```
+
+实现用 SQLite 的 `json_extract`（已实测 Node 内置版本可用），所以 props 不必是
+字符串列匹配；布尔值以 1/0 存取。
 
 ### 中文检索：为什么能搜到
 

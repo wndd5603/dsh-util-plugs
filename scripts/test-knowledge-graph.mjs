@@ -68,6 +68,15 @@ assert.ok(cyclic.reached.length < 20, 'cycle cut by path check')
 const auto = call('kg_edge_add', { src: 'container-control', rel: 'tested_by', dst: 'probe-2026' })
 assert.deepEqual(auto.createdNodes, ['probe-2026'])
 
+// Edge props: filter traversal by them and read them back on reached nodes.
+call('kg_edge_add', { src: 'container-control', rel: 'documented_in', dst: 'doc-agents', props: { source: 'AGENTS.md', line: 42 } })
+call('kg_edge_add', { src: 'container-control', rel: 'documented_in', dst: 'doc-readme', props: { source: 'README.md' } })
+const fromAgents = call('kg_query', { start: 'container-control', depth: 1, rel: 'documented_in', where: { source: 'AGENTS.md' } })
+assert.deepEqual(fromAgents.reached.map(r => r.id), ['doc-agents'], 'where filters edges by prop value')
+assert.equal(fromAgents.reached[0].edgeProps.line, 42, 'reached nodes carry the traversed edge props')
+const anySource = call('kg_query', { start: 'container-control', depth: 1, rel: 'documented_in' })
+assert.equal(anySource.reached.length, 2, 'without where both documented_in edges are walked')
+
 // Malformed FTS syntax surfaces a usable message, not a raw parser error.
 assert.throws(() => call('kg_search', { text: '"unclosed' }), /kg_search could not parse/)
 

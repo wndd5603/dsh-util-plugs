@@ -214,11 +214,12 @@ export function apply(ctx, config) {
     return { ok: true, graph, src, rel, dst, created: existing === undefined, createdNodes: [createdSrc ? src : null, createdDst ? dst : null].filter(Boolean) }
   })
 
-  register(desc('kg_query', `Walk the graph from a node out to a bounded depth (max ${MAX_DEPTH}) and return the reached nodes with their path. Cycles are cut per path, so a self-referencing graph terminates.`, {
+  register(desc('kg_query', `Walk the graph from a node out to a bounded depth (max ${MAX_DEPTH}) and return the reached nodes with their path. Cycles are cut per path, so a self-referencing graph terminates. \`where\` filters individual edges by their props, e.g. {"source":"AGENTS.md"}.`, {
     start: str('Node id to start from.'),
     depth: num('Maximum hops (default 2).'),
     rel: str('Only follow edges with this relation label.'),
     direction: str('"out" (default), "in" or "both".'),
+    where: obj('Edge props that must match exactly, e.g. {"source":"AGENTS.md"} or {"confidence":1}.'),
     graph: str('Graph name; defaults to the configured graph.'),
   }, ['start']), args => {
     const graph = graphOf(args.graph, defaultGraph)
@@ -229,27 +230,36 @@ export function apply(ctx, config) {
     const rel = textOf(args.rel)
     const direction = textOf(args.direction) === '' ? 'out' : textOf(args.direction)
     if (!['out', 'in', 'both'].includes(direction)) throw new Error('direction must be out, in or both')
+    // Edge-props filter: `json_extract` is available in Node's SQLite build
+    // (verified), so each key becomes an exact-match comparison on the JSON prop.
+    const where = isPlainObject(args.where) ? args.where : {}
+    const whereKeys = Object.keys(where).filter(key => where[key] !== undefined && where[key] !== null)
+    const whereSql = whereKeys.map((key, index) => ` AND json_extract(props, :wk${index}) = :wv${index}`).join('')
+    const whereParams = Object.fromEntries(whereKeys.flatMap((key, index) => [
+      [`wk${index}`, `$.${key}`],
+      [`wv${index}`, typeof where[key] === 'boolean' ? (where[key] ? 1 : 0) : where[key]],
+    ]))
     // `a` is the node we expand FROM and `b` the node reached, so one recursive
     // query serves all three directions: "out" walks src -> dst, "in" walks
     // dst -> src, and "both" unions the two.
-    const forward = `SELECT src AS a, rel AS r, dst AS b FROM edge WHERE graph=:graph AND (:rel='' OR rel=:rel)`
-    const backward = `SELECT dst AS a, rel AS r, src AS b FROM edge WHERE graph=:graph AND (:rel='' OR rel=:rel)`
+    const forward = `SELECT src AS a, rel AS r, dst AS b, props AS p FROM edge WHERE graph=:graph AND (:rel='' OR rel=:rel)${whereSql}`
+    const backward = `SELECT dst AS a, rel AS r, src AS b, props AS p FROM edge WHERE graph=:graph AND (:rel='' OR rel=:rel)${whereSql}`
     const steps = direction === 'both' ? `${forward} UNION ALL ${backward}`
       : direction === 'in' ? backward
         : forward
     const rows = db.prepare(`
-      WITH RECURSIVE walk (node, depth, path, via) AS (
-        SELECT :start, 0, '>' || :start || '>', ''
+      WITH RECURSIVE walk (node, depth, path, via, props) AS (
+        SELECT :start, 0, '>' || :start || '>', '', ''
         UNION ALL
-        SELECT steps.b, walk.depth + 1, walk.path || steps.b || '>', steps.r
+        SELECT steps.b, walk.depth + 1, walk.path || steps.b || '>', steps.r, steps.p
         FROM walk JOIN (${steps}) AS steps ON steps.a = walk.node
         WHERE walk.depth < :depth AND instr(walk.path, '>' || steps.b || '>') = 0
       )
-      SELECT walk.node AS id, walk.depth AS depth, walk.via AS via,
+      SELECT walk.node AS id, walk.depth AS depth, walk.via AS via, walk.props AS edgeProps,
              node.kind AS kind, node.name AS name
       FROM walk LEFT JOIN node ON node.graph = :graph AND node.id = walk.node
       ORDER BY walk.depth, walk.node
-    `).all({ graph, rel, start, depth })
+    `).all({ graph, rel, start, depth, ...whereParams })
     const reached = rows.filter(row => row.depth > 0)
     return {
       ok: true,
@@ -258,7 +268,11 @@ export function apply(ctx, config) {
       depth,
       direction,
       rel: rel === '' ? null : rel,
-      reached: reached.map(row => ({ id: row.id, depth: row.depth, via: row.via, kind: row.kind ?? '', name: row.name ?? '' })),
+      where: whereKeys.length === 0 ? null : where,
+      reached: reached.map(row => ({
+        id: row.id, depth: row.depth, via: row.via, kind: row.kind ?? '', name: row.name ?? '',
+        edgeProps: parseProps(row.edgeProps ?? '{}'),
+      })),
       startNode: rows.find(row => row.depth === 0) ?? null,
       truncated: reached.length >= 500,
     }
