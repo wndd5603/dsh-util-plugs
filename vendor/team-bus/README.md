@@ -1,8 +1,8 @@
-# dsh-team-bus — 团队协作总线
+# dsh-team-bus — 会话网络与协作总线
 
-Team collaboration suite for DeepSeek Harness: session network, identity/alias registry, meetings, shared pitfalls, coordination skills and a local message bus in one install.
+Session-network toolkit for DeepSeek Harness: session network, identity/alias registry, meetings, shared pitfalls and coordination skills. Cross-session messaging is the separate `message-bus` row in the same bundle.
 
-为 DeepSeek Harness 提供团队协作套件：会话网络、身份/别名注册、会议、共享坑点、协作技能与本地消息总线，一次安装。
+DeepSeek Harness 的会话网络工具包：会话网络、身份/别名注册、会议、共享坑点与协作技能。跨会话消息由同一安装包中的独立 `message-bus` 行提供。
 
 > Version: 2026.11.4-1 · Not yet published on npm; install from GitHub.
 
@@ -16,7 +16,7 @@ Team collaboration suite for DeepSeek Harness: session network, identity/alias r
   `team-bootstrap` is the single capability index: four classes (callable / conditional / UI-only /
   automatic hook), human-confirmation boundaries and three common misreads; it points to
   `CAPABILITY_AUDIT.md`.
-- **Local message bus** — send/read/ack cross-session messages without a network service.
+- **Messaging** — the separate `message-bus` row provides `message_send`/`message_queue`/`message_read`; see [`../message-bus/README.md`](../message-bus/README.md).
 
 Example:
 
@@ -29,14 +29,14 @@ message_send({ to: "<alias>", body: "status: green" })
 ### Install from GitHub
 
 ```sh
-dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
+dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.4
 ```
 
 The bundle adds eleven plugins; enable `team-bus`. The packages are not published on npm yet; install from GitHub instead of `dsh plugin add dsh-team-bus`.
 
 ### Usage
 
-Use `network_info()` to inspect the local session network; load a coordination skill when starting or joining a team; send messages with `message_send` and read them with `message_queue` / `message_read`.
+Use `network_info()` to inspect the local session network and load a coordination skill when starting or joining a team. Send and read messages with the separate `message-bus` row.
 
 ### Configuration
 
@@ -46,7 +46,7 @@ Enable/disable the plugin and set its local data directory. Identity/alias/meeti
 
 - Local SQLite and workspace reads only; no network calls and no credentials.
 - DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
-- Team data is local; uninstall retains data for recovery.
+- Session-network data is local; uninstall retains data for recovery.
 
 ### Tests & uninstall
 
@@ -65,7 +65,7 @@ MIT © 2026 wndd5603
 - **会话网络**：`network_info()` 只读展示会话、别名、活跃度与联系方式。
 - **身份与会议**：跨会话别名注册、会议记录、共享坑点。
 - **5 个协作技能**：`network-intro`、`session-meeting`、`team-bootstrap`、`delegation-priority`、`workspace-agents`。
-- **本地消息总线**：无需网络服务即可收/发/确认跨会话消息。
+- **消息**：由同包独立的 `message-bus` 行提供 `message_send`/`message_queue`/`message_read`，见 [`../message-bus/README.md`](../message-bus/README.md)。
 
 示例：
 
@@ -78,14 +78,14 @@ message_send({ to: "<alias>", body: "状态：正常" })
 ### 从 GitHub 安装
 
 ```sh
-dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
+dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.4
 ```
 
 安装包会加入 11 个插件项；启用 `team-bus`。目前尚未发布到 npm，请从 GitHub 安装；不要使用 `dsh plugin add dsh-team-bus`。
 
 ### 使用
 
-用 `network_info()` 查看本地会话网络；开始/加入团队时加载协作技能；用 `message_send` 发送、`message_queue` / `message_read` 读取消息。
+用 `network_info()` 查看本地会话网络；开始/加入团队时加载协作技能。消息的发送与读取由独立的 `message-bus` 行提供。
 
 ### 配置
 
@@ -95,7 +95,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
 
 - 仅本地 SQLite 与允许的工作区读取；无网络请求、无凭据。
 - 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
-- 团队数据保存在本地；卸载后保留以便恢复。
+- 会话网络数据保存在本地；卸载后保留以便恢复。
 
 ### 测试与卸载
 

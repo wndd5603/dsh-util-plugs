@@ -1,5 +1,7 @@
 # 协作数据更新决策：是否需要拉起全部 Agent（2026-11-17）
 
+> **Historical snapshot — archived 2026-12-30.** This record was written during the 2026-11-17/18 development cycle against the pre-vendor source layout. Commands, paths, test counts and live-state snapshots reflect that time and may no longer match the current bundle. Current capabilities are described in [`../../README.md`](../../README.md), [`../../CAPABILITY_AUDIT.md`](../../CAPABILITY_AUDIT.md) and the per-row READMEs under `vendor/`.
+
 ## 结论
 
 **不需要拉起全部 26 个 Agent，也不应批量更新。**

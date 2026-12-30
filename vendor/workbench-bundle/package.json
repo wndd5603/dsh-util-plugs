@@ -3,5 +3,5 @@
   "version": "2026.11.4-1",
   "private": true,
   "type": "module",
-  "description": "Runtime vendor copy for the dsh-util-plugs workbench-bundle row."
+  "description": "Read-only workbench status overview, artifact manifests and the one-time first-turn capability pointer for dsh-util-plugs."
 }

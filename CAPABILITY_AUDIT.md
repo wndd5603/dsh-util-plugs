@@ -8,7 +8,7 @@ the bundle keeps durable memory, global boards, meetings, aliases, leases and op
 | Class | Meaning | Examples |
 |---|---|---|
 | **Callable** | Tool/skill present in the session catalog | `collaboration_recall`, `message_*`, `bulletin_*`, `meeting_*`, `memory_*`, `apartment_lease_*`, `auto_backup_status`, `restart_status` |
-| **Conditional** | Row/config/operator/human gate | `message_purge`, `message_route_register`, `restart_dsh` step 2, `prompt_forge_*` |
+| **Conditional** | Row/config/operator/human gate | `message_purge`, `message_route_register`, `restart_dsh` step 2, `prompt_forge_*`, `memory_forget`, Web memory reveal/forget, `kg_graph_drop` (`confirm:true`) |
 | **UI-only** | Browser panels; model has no DOM | 协作网络, Restart button, native Plugins |
 | **Automatic hook** | Host events | `[ctx %]`, archive reminder, write policy, delegation advisor, auto-backup, kill fence |
 
@@ -21,7 +21,7 @@ the bundle keeps durable memory, global boards, meetings, aliases, leases and op
 | `bulletin-board` | `bulletin_board_*`, `bulletin_task_*`, `bulletin_digest`; global task board |
 | `agent-apartment` | `apartment_agent_*`, `apartment_lease_*`, `apartment_experience_*`, backup/verify/root/migrate, `apartment_collaboration_brief`, `collaboration_recall` |
 | `agent-memory` | `memory_remember/search/list/digest/quality/supersede/forget` |
-| `knowledge-graph` | `kg_node_upsert`, `kg_edge_add`, `kg_query`, `kg_search`, `kg_alias_upsert/list/remove`, `kg_node_delete`, `kg_edge_delete`, `kg_graph_drop`, `kg_stats`, `kg_dump` (FTS5 + CJK tokenisation + alias expansion) |
+| `knowledge-graph` | `kg_node_upsert`, `kg_edge_add`, `kg_query`, `kg_search`, `kg_alias_upsert/list/remove`, `kg_node_delete`, `kg_edge_delete`, `kg_graph_drop`, `kg_stats`, `kg_dump` (FTS5 + CJK tokenisation + alias expansion; bulk helpers `scripts/import-graph.mjs`, `scripts/import-aliases.mjs`) |
 | `team-bus` | `network_info`, `pitfalls`, `alias_register*`, `workspace_agents_init*`, `meeting_*`; skills |
 | `agent-workflows` | `prompt_forge_*`; skill `prompt-forge` (captain team tools retired) |
 | `workbench-bundle` | `workbench_status`, `artifact_manifest`; first-turn pointer |
@@ -53,14 +53,17 @@ cross-tree; Team-mode same-tree messaging/task board now belongs to the official
 | `restart_dsh` step 2 | token + PID suffix + `allowRealRestart:true` |
 | `prompt-forge` S6 | fresh-context `subagent`, recorded verdict |
 | `auto-backup` restore | operator; backup manifest verified |
+| `memory_forget` | `allowForget:true` (default false) + operator policy + `confirm:"FORGET"`; audit row |
+| Web memory reveal / forget | `webUi.allowMemoryReveal:false` / `webUi.allowMemoryForget:false` by default; per-row confirmation; audit rows |
+| `kg_graph_drop` | `confirm:true`; clears one graph (derived index) |
+| `kg_node_delete` / `kg_edge_delete` | explicit id/triple; node delete also removes touching edges |
 
 ## 5. Consistency
 
 ```sh
-npm test          # 45+ tests
-npm run verify    # 11 rows, zero npm deps
-npm run verify:client
+npm test          # 56 tests
+npm run verify    # SCAFFOLD-OK: 1 bundle, 11 rows, zero npm deps, 1 composed client module
+npm run verify:client   # CLIENT-OK: 2 halves
 ```
 
-Row/tool changes must update this page in the same commit. Native `plugins.row.config` is used through
-DSH 0.4.x's built-in Plugins page; the custom plugin-console was retired with that release.
+Compatibility: DSH `>=0.2.0 <0.5.0` (verified on `0.4.1-alpha.1`), Node.js `>=24`. Row/tool changes must update this page in the same commit. Native `plugins.row.config` is used through DSH 0.4.x's built-in Plugins page; the custom plugin-console was retired with that release.

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Persistent SQLite memory for DSH agents: remember/search/list/forget/status.",
+  "description": "Persistent SQLite memory for DSH agents: remember/search/list/digest/quality/supersede/forget/status and operator-gated reveal.",
   "license": "MIT",
   "main": "./index.js",
   "exports": { ".": "./index.js" },

@@ -1,5 +1,7 @@
 # P0 message-bus hardening — validation (2026-11-18, dev)
 
+> **Historical snapshot — archived 2026-12-30.** This record was written during the 2026-11-17/18 development cycle against the pre-vendor source layout. Commands, paths, test counts and live-state snapshots reflect that time and may no longer match the current bundle. Current capabilities are described in [`../../README.md`](../../README.md), [`../../CAPABILITY_AUDIT.md`](../../CAPABILITY_AUDIT.md) and the per-row READMEs under `vendor/`.
+
 ## Scope
 
 - `message_read` / legacy `pipe2_read_message`: only recipient or sender; missing/third-party caller is FORBIDDEN and writes no read receipt.

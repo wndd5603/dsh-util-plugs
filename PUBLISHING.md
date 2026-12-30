@@ -1,123 +1,99 @@
 # Publishing / tag checklist — dsh-util-plugs
 
-The latest published tag is **`v2026.11.5-9`** (`wndd5603/dsh-util-plugs`). Future pushes and tags are **author actions**:
-agents prepare and verify locally, then wait for explicit author confirmation. Nothing below is
-executed automatically by an agent.
+**Current release: `0.0.4` (2026-12-30).** It ships package build **`2026.11.17-97`** and the GitHub Release asset **`dsh-util-plugs-0.0.4.tgz`**.
 
-**2026.11.5-9 final candidate**: the four release warnings were closed by an independent re-check (inactive-session recovery, initial flush, unavailable approval, plugin-console visibility); verification evidence is recorded in the source-workspace packaging report. This candidate is untagged and not pushed — tag/push still requires explicit author confirmation (one push = one version/tag).
+Future pushes and tags are **author actions**: agents prepare and verify locally, then wait for explicit author confirmation. Pass `--confirm-release` only when the author explicitly asked for that release; without it `scripts/release.mjs` prints the plan and exits 2 without touching git or the network.
 
-## Why this repository is self-contained
+## Repository layout
 
-Two packaging routes were tested from a local Git repository (offline pnpm):
+`dsh-util-plugs` is one self-contained DSH bundle:
 
-1. **workspace monorepo with `workspace:*` deps**: failed with
-   `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`; a Git dependency's workspace is not the
-   consuming profile's workspace.
-2. **`file:` deps variant**: installed and booted locally, but pnpm packs the
-   child packages as nested `node_modules` inside the Git dependency; this is
-   not a standard workspace link and is less deterministic for GitHub-only
-   installation.
-
-Therefore every runtime module lives inside this package under `plugins/` +
-`vendor/`, the root package has **zero npm dependencies**, and the eight rows
-delegate to those local modules. `node scripts/verify-scaffold.mjs` checks the
-one-bundle/eight-row/no-dependency invariants.
+- **one bundle, eleven switchable rows** (`cordis.patch.yml`): `context-sentinel`, `message-bus`, `bulletin-board`, `agent-apartment`, `agent-memory`, `knowledge-graph`, `team-bus`, `agent-workflows`, `workbench-bundle`, `auto-backup`, `host-relaunch`;
+- all runtime code lives under `plugins/` + `vendor/`, and the root package has **zero npm dependencies**;
+- one composed Web client (`client.js`) with **two halves**: the 协作网络 / message center and the host-relaunch header button. `plugin-console` was retired for DSH 0.4.x; the official Plugins page and `plugin_manager` replace it;
+- `node scripts/verify-scaffold.mjs` (`npm run verify`) asserts the one-bundle / eleven-row / zero-dependency invariants and scans shipped files for internal paths;
+- `npm test` covers the rows (message bus, bulletin evidence, memory, apartment, recall, auto-backup, knowledge-graph, …).
 
 ## Build and verification (before tagging)
 
 ```sh
-node scripts/build-client.mjs   # rebuild client.js from the vendored client halves
-npm run verify                  # scaffold invariants + client registration + shipped-file scan
-npm run verify:client           # composed client: slots, Remotes, locales
-node --check client.js && node --check plugins/*.js
+node --version                  # >= 24
+npm test                        # 56 tests
+npm run verify                  # SCAFFOLD-OK: one bundle, 11 rows, zero npm dependencies, one composed client module
+npm run verify:client           # CLIENT-OK: 2 client halves
+node scripts/build-client.mjs   # only needed after changing a vendored client half
+node --check index.js && node --check client.js && node --check plugins/*.js
 ```
 
-The client bundle is a **single** `dsh.client` module for the package. All browser
-halves (message center + restart button + plugin console) are composed into it and
-registered under the package name (`dsh-util-plugs`), which is what the client module
-system keys the bundle's client row by. Re-run `build:client` whenever a vendored
-client half changes.
+`npm run verify` also performs the shipped-file scan. Public docs (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `PUBLISHING.md`, `CAPABILITY_AUDIT.md`, `OPERATOR_ONLY_BOUNDARIES.md` and every `vendor/*/README.md`) must contain no internal planning notes, absolute paths, credentials or session UUIDs.
 
-## Local Git verification (no registry, no network)
+## Clean-profile check (before a release candidate is approved)
+
+Never test only after pushing. Use an isolated `DSH_HOME` and a spare port, so the live profile and workspace are untouched:
 
 ```sh
-# from the repository root
-git init
-git add -A
-git -c user.email=you@example.invalid -c user.name=you commit -m "dsh-util-plugs 2026.11.5-9"
-git tag v2026.11.5-9
-
-# isolated DSH home/profile
 export DSH_HOME=/tmp/dsh-util-plugs-test
-dsh plugin --profile plugs-test add --offline "git+file:///absolute/path/to/dsh-util-plugs#v2026.11.5-9"
+dsh plugin --profile plugs-test add --offline "git+file:///absolute/path/to/dsh-util-plugs#<candidate-tag-or-commit>"
 dsh --profile plugs-test --dump-config
-dsh --profile plugs-test --dump-config-schema
+dsh --profile plugs-test web --port 13099 --no-open
 ```
 
-Expected: one bundle (`dsh-util-plugs`) and exactly eleven rows
-(`context-sentinel`, `message-bus`, `bulletin-board`, `agent-apartment`, `agent-memory`,
-`team-bus`, `agent-workflows`, `workbench-bundle`, `auto-backup`, `host-relaunch`, `knowledge-graph`),
-no duplicate ids. Each row
-already has all runtime code under `vendor/`; there are no npm dependencies. `plugin-console` was
-retired in the DSH 0.4.1 upgrade (the official Plugins page replaces it).
-Booting `--profile plugs-test web --port <spare>` must serve the composed client bundle and the boot
-payload must list the client row; `npm run verify:client` covers the registration/slots without a browser.
+Expected:
 
-## Push / tag gate (author confirmation required)
+- the profile lists one bundle (`dsh-util-plugs`) and exactly the eleven row ids above, with no duplicate ids;
+- boot output has no `skipping profile bundle` / `disabling profile plugin` lines for this bundle;
+- the Web boot payload includes the composed client row (`dsh-util-plugs`);
+- no bundled runtime module imports an npm package.
 
-1. **Accumulate locally.** Documentation/small fixes stay uncommitted-to-release; do not push or tag for
-   every edit. Batch them into the next version boundary.
-2. **One push = one version = one tag.** Never mix multiple versions in a single push.
-3. **Ask the author before pushing/tagging.** Report version, change summary, verification evidence,
-   branch/tag plan and rollback. Wait for an explicit “push/tag is OK”; never push first and report later.
-4. **Local empty-profile test reminder.** If this version has not yet been installed and inspected in a
-   local empty profile (temporary `DSH_HOME` → install → `--dump-config` → boot/key entries), the agent must
-   ask the author “this version has not been tested in a local empty profile — test before pushing?”.
-   Do not skip by default and do not test only after pushing.
-5. **CHANGELOG after the tag, not before.** The source-workspace root `CHANGELOG.MD` only records tagged
-   versions; untagged changes are not written. Update it after push+tag with version/date/artifact/change/
-   verification/install command.
-6. **Public copy check.** No internal planning language (`HOLD`, `preview`, `unreleased`, task ids,
-   TODO/roadmap, internal document paths, local absolute paths) in public README/intro. With no npm build,
-   only advertise the GitHub source install.
+Then open the page and confirm the 协作网络 sidebar entry and the Restart header button; in **Settings → Plugins** the bundle exposes eleven rows. `plugin-console` must not appear.
+
+## Release procedure
+
+The full procedure is in [`docs/RELEASING.md`](docs/RELEASING.md). In short:
+
+```sh
+# notes are committed on dev first; the script then fast-forwards master and tags that exact commit
+node scripts/release.mjs --confirm-release --tag <x.y.z> --notes docs/releases/<x.y.z>.md
+```
+
+What `scripts/release.mjs` does:
+
+1. refuses to run without `--confirm-release` and a clean worktree;
+2. fetches tags, checks out `master`, fast-forwards it from `dev`, and pushes `master`;
+3. creates and pushes an annotated tag for the release (refusing an existing tag unless `--force` is explicitly authorised);
+4. runs `npm pack` from the checked-out tree and renames the asset to `dsh-util-plugs-<tag>.tgz`;
+5. creates or updates the GitHub Release with the notes file sent verbatim as UTF-8, then uploads/replaces the asset.
+
+Auth comes from `GITHUB_TOKEN` or the password from `git credential fill` for github.com; the token is never printed.
 
 ## Release gate (capability consistency + privacy)
 
-1. `CAPABILITY_AUDIT.md` four-class table, `OPERATOR_ONLY_BOUNDARIES.md`, the rows in
-   `cordis.patch.yml` and the tool registrations in `vendor/` must agree. Update all
-   four in the same change.
-2. `npm run verify` must print `SCAFFOLD-OK`; `npm run verify:client` must print
-   `CLIENT-OK`; the shipped-file scan must find no internal paths (`docs/…`,
-   `packages/…`, absolute user paths) in user-facing files.
-3. The source-workspace privacy gate (`check-privacy.mjs`, strict) must report
-   0 errors / 0 warnings for this directory.
-4. `npm pack --dry-run --json` must list exactly the whitelisted runtime/docs files
-   (no tests, no internal docs, no `.git`, no tarballs).
-5. Install in a **clean** DSH home/profile via `git+file://` (offline) and confirm
-   1 bundle + 8 rows / 0 duplicate ids before touching any live profile.
+1. `CAPABILITY_AUDIT.md`, `OPERATOR_ONLY_BOUNDARIES.md`, `cordis.patch.yml`, and the tool registrations in `vendor/` agree. Update them in the same change.
+2. `npm test` passes; `npm run verify` prints `SCAFFOLD-OK`; `npm run verify:client` prints `CLIENT-OK`.
+3. A clean isolated profile installs, boots, lists eleven rows, and shows the two client surfaces (see above).
+4. `npm pack --dry-run --json` lists exactly the whitelisted files in `package.json#files`: `index.js`, `cordis.patch.yml`, `plugins/`, `vendor/`, `client.js`, `README.md`, `CHANGELOG.md`, `PRIVACY.md`, `PUBLISHING.md`, `CAPABILITY_AUDIT.md`, `OPERATOR_ONLY_BOUNDARIES.md`, `LICENSE`. No tests, internal docs, `.git`, or tarballs.
+5. Release notes exist at `docs/releases/<tag>.md` (UTF-8) and contain no internal planning language.
 
-## GitHub release path (author action)
+## Installing a release
 
-1. Push `main` and the version tag (for example `v2026.11.5-9`) after author confirmation.
-2. Create a GitHub Release named after the tag; attach a source tarball/zip and
-   a `sha256` checksum.
-3. Install command (no npm publish):
-   `dsh plugin --profile <profile> add github:wndd5603/dsh-util-plugs#<tag>`.
-4. No npm package is built yet; do not run `npm publish`/`pnpm publish` for this
-   scaffold until a separate publish decision and identity review.
-5. Before pushing, run the release gate above and inspect the staged file list
-   (`git status --short`) to confirm no tests/internal docs/absolute paths are present.
+No npm publish is involved. Install from the repository and the Git tag:
+
+```sh
+dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.4
+```
+
+The release asset `dsh-util-plugs-0.0.4.tgz` is attached to the GitHub Release for offline installation or inspection. Do **not** run `npm publish` / `pnpm publish` for this package unless a separate publish decision and identity review are made.
+
+## Branches and release history
+
+- **`master`** is the stable release branch; **`dev`** is the integration branch.
+- Changes land on `dev` first. The release script fast-forwards `master` from `dev`; do not tag or push a release directly from a feature branch.
+- Release tags are semver; the package keeps its date build version (`YYYY.MM.DD-N`). The release asset is named by the tag.
+- Releases: `0.0.1` → `0.0.2` → `0.0.3` → **`0.0.4`** (package `2026.11.17-97`).
+- `0.0.3` remains at package build `2026.11.17-62`; `0.0.4` ships builds `2026.11.17-63` … `-97` plus the knowledge-graph and DSH 0.4.1 compatibility changes.
 
 ## What must stay out of this repository
 
-- `node_modules/`, pnpm store, tarballs, local logs.
-- API keys, `.credentials*`, session UUIDs, user-home paths.
-- Internal design docs that are not part of the public README/privacy/capability story.
-  This repository intentionally contains only runtime code and public docs; the
-  machine-readable capability audit and incident evidence stay in the source workspace.
-
-## Branches and releases (2026-11-05)
-- **master** is the stable/default branch; **dev** is the integration branch.
-- All changes (code, docs, skills, vendored files) land on `dev` first; merge `dev` into `master` only after verification.
-- Release tags are created from `master` (e.g. `0.0.1`, then `0.0.2`); do not tag or push directly from a feature branch.
-- Current release: tag **`0.0.1`** (package `2026.11.5-9`, commit `46485aa`); GitHub Release asset `dsh-util-plugs-0.0.1.tgz`.
+- `node_modules/`, pnpm store, generated tarballs, local logs and test homes.
+- API keys, `.credentials*`, session UUIDs, user-home paths, private project data.
+- Internal design notes, planning language, task IDs and local absolute paths. Only runtime code, public documentation and the vendored READMEs belong in a release.

@@ -28,7 +28,7 @@ auto_backup_status()
 ### Install from GitHub
 
 ```sh
-dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
+dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.4
 ```
 
 The bundle adds eleven plugins; enable `auto-backup`. The packages are not published on npm yet; install from GitHub instead of `dsh plugin add dsh-auto-backup`.
@@ -105,7 +105,7 @@ auto_backup_status()
 ### 从 GitHub 安装
 
 ```sh
-dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
+dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.4
 ```
 
 安装包会加入 11 个插件项；启用 `auto-backup`。目前尚未发布到 npm，请从 GitHub 安装；不要使用 `dsh plugin add dsh-auto-backup`。

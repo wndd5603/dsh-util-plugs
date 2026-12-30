@@ -1,5 +1,7 @@
 # 干净 Profile 全模块召回测试计划（2026-11-17）
 
+> **Historical snapshot — archived 2026-12-30.** This record was written during the 2026-11-17/18 development cycle against the pre-vendor source layout. Commands, paths, test counts and live-state snapshots reflect that time and may no longer match the current bundle. Current capabilities are described in [`../../README.md`](../../README.md), [`../../CAPABILITY_AUDIT.md`](../../CAPABILITY_AUDIT.md) and the per-row READMEs under `vendor/`.
+
 ## 0. 精确事实（当前候选）
 
 - 包：`dsh-util-plugs@2026.11.17-1`；11 rows（`cordis.patch.yml`）。

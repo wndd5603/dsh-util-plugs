@@ -1,4 +1,6 @@
-## Unreleased (dev) — version number pending an author decision
+## 0.0.4 (2026-12-30)
+
+Released 2026-12-30 as tag `0.0.4`; the GitHub Release asset is `dsh-util-plugs-0.0.4.tgz`. This entry records changes made after the `2026.11.17-97` entry below (DSH 0.4.1 compatibility, plugin-console removal, knowledge-graph). Builds `2026.11.17-63` … `-97` are also part of 0.0.4.
 
 - **DSH 0.4.1 compatibility (2026-12-30 upgrade)**: `engines.dsh` is now `>=0.2.0 <0.5.0` (root and `vendor/message-bus/package.json`); 0.4.x's stricter bundle check previously skipped the whole bundle. The removed `ctx.root` is read through the Cordis root symbol with a legacy fallback. Team identity falls back to `subagents.namesOf(agent).self` (gated by `agentTeams.isEnabled`) because `agentTeams.membership` is gone; the dispatch guard also reads the new `send_message` parameter `agent`, and the advisor counts `subagent`/`subagent_fork` as delegation.
 - **`plugin-console` removed (row + Web UI + package export)**: DSH 0.4.x's built-in Plugins page, `plugin_manager` and plugin-inventory cover the same capability, so the bundle no longer ships a second plugin manager. The client bundle now composes two halves (message center + host relaunch), and verify-scaffold / verify-client assert the row, export and files stay removed. The bundle is eleven rows again.
@@ -8,34 +10,33 @@
 - **Alias expansion treats the recall failure directly**: `kg_alias_upsert({canonical:'种植坑', aliases:['空坑','坑','slot']})` makes a search for one name return nodes that only use another, and the response lists the surface forms it used so a miss can be explained instead of guessed at. Expansion is one hop (no aliasing loops), a surface form may belong to several concepts and the ambiguity is reported rather than resolved silently, `expand:false` gives a literal query, and an operator query (`OR`, `-term`, quotes) is never rewritten.
 - **CJK search actually works**: `unicode61` treats a run of Chinese as one token, so naive indexing made `光标` unfindable. Nodes are now indexed with each CJK codepoint separated, and a CJK query is rewritten into an adjacent-token phrase (`"光 标 穿 透"`); snippets are joined back for display. ASCII and FTS5 operators are untouched.
 - **Deliberately not an upgrade of `agent-memory`**: memory is KV + `LIKE`; both the synonym problem and the relationship question need an index and a table that a `LIKE` scan cannot express.
-- **Version field untouched**: `package.json` stays at `2026.11.17-97` and no tag is created — the author chooses the bundle version.
-- **Scope note on the sibling problem**: the same consumer evaluation found its documents also suffer *reference rot* (five of seven auditable `file:line` pointers had drifted; one wrong line number was copied into four documents). That is a symbol-anchor problem (`path#anchor-name` + a preflight check), deliberately left to the project side — this row does not pretend to solve it.
+- **Versioning**: the release tag is `0.0.4`; `package.json` keeps the date build version `2026.11.17-97`, and the GitHub Release asset is named `dsh-util-plugs-0.0.4.tgz`.
 
-## 2026.11.17-97 (dev)
+## 2026.11.17-97
 
 - **Plugin count fixed in eight READMEs**: the bundle has **eleven** rows (`cordis.patch.yml`), but `auto-backup`, `host-relaunch`, `team-bus`, `workbench-bundle`, `plugin-console`, `context-sentinel` and `message-bus` said "eight plugins" / "8 个插件项"; `plugin-console` also called itself "the 8th row" (its position changed) and pinned an old bundle version. All now say eleven / "one of them", so an installer does not suspect a mis-install.
 - **Root README release tag**: `Release tag: 0.0.2` → `0.0.3` (tag `0.0.3` → `b4416ff`, which is also `master`).
 - **`memory_remember` documents its key rule**: the description now states the real constraint (`KEY_SEGMENT_RE`, 2–5 `/`-joined segments, lowercase a-z/0-9/`.`/`_`/`-`, 3 preferred) and that a non-conforming key is still accepted but lowers the quality score with `KEY_CHARSET` / `KEY_SEGMENTS`. Previously the rule was only discoverable by hitting it.
 
-## 2026.11.17-96 (dev)
+## 2026.11.17-96
 
 - **Out-of-pool anchors: nesting depth stated** (docs only). The README said a subdirectory is never scanned but not whether that means one level or any depth. It is **any depth**: `allBackupFiles()` enumerates `readdirSync(backupDir)` entries and skips anything that is not a regular file **without ever descending into it** (`vendor/auto-backup/index.js:380-386`), so `anchors/a/b/c/` is as invisible as `anchors/`. Both language sections now say so, and `docs/AUTO_BACKUP_REDESIGN.md` §7.5 records the implementation reference.
 
-## 2026.11.17-95 (dev)
+## 2026.11.17-95
 
 - **`envelopeMine` makes envelope counts comparable**: `envelope{envelopes, consumedEnvelopes}` is **global across all recipients** while `countsMine.unread` is **per recipient**, so a reader saw "0 unread but N unconsumed" and reasonably suspected duplicate delivery. `envelope` now carries `scope` + `note`, and a new `envelopeMine{sessionId, envelopes, consumedEnvelopes, scope}` gives the caller's own numbers (comparable with `countsMine.unread`).
 - **Long-lived rollback anchors: documented out-of-pool pattern** (`vendor/auto-backup/README.md`, `docs/AUTO_BACKUP_REDESIGN.md` §7.5): the plain window and the global budget both sort by time, so any snapshot — hand-made or not — can eventually be gzipped. A deliberate priority scheme (hand-made batches first, or a pin list) was evaluated and **rejected**: it fights the plain-count budget and needs fallback rules. The supported answer is to **copy** the anchor into a subdirectory of `backupDir`; the hook scans regular files only, so a subdirectory is never counted, compressed or deleted. Trade-off stated: an anchor is not tracked by `status`/`history` and does not follow later edits.
 
-## 2026.11.17-94 (dev)
+## 2026.11.17-94
 
 - **`autoResumeState` makes "phantom re-delivery" diagnosable**: `resumedCount` only said *how many* sessions had been auto-resumed, which is not enough — `agents.resume()` replays session history, so an **already-read** `[message-bus] …` envelope can re-appear in context with **no restart at all**. `message_bus_status` now returns `autoResumeState{enabled, rateLimitPerMinute, liveHandles, last, note}` where `last` records `{at, sessionId, caller, reason, preset, model, historyReplayed}` for the most recent successful resume, so a reader can check whether a resume explains the repeat before suspecting duplicate delivery. Additive: `autoResume` (boolean) and `resumedCount` are unchanged.
 
-## 2026.11.17-93 (dev)
+## 2026.11.17-93
 
 - **`auto_backup_compact` now runs the global budget pass**: it only trimmed the per-file plain window, so a directory whose plain snapshots are spread over many files reported `wouldChange: 0` while sitting over `compressWhenFilesOver`. It now reports `perFileWindow` and `global{wouldCompress}` separately in a dry run, and applies the same global pass the hook runs after every write (`global{applied, compressed, overLimit}`) when executed.
 - **Counting rule is stated, not implied**: `backupStatsScope` and `statsCrossCheck.note` now say the totals count `_改前_*` **regular files** only — a directory whose name starts with `_改前_` is never a snapshot (a peer hit exactly that ambiguity when comparing against `ls`).
 
-## 2026.11.17-92 (dev)
+## 2026.11.17-92
 
 - **Snapshot accounting covers the whole backup dir**: `auto_backup_status` used to count only names written by the current hook (`_改前_<batch>_<YYYYMMDD_HHMMSSmmm>_<file>`); pre-redesign and hand-made names (`…_2026-11-04_222804.md`, `…_20261021_015421_AGENTS.md`, `…_20261116133341.md`) were invisible. On a project whose history is mostly old names the visible subset stayed small, so `compressWhenFilesOver` / `compressWhenTotalMBOver` never fired while the directory kept growing. The parser now classifies `current` / `legacy` / `unknown`, and **totals plus the global thresholds run over every `_改前_*` file**.
 - **New status fields**: `formatCounts{current,legacy,unknown}`, `unparsedCount`, `thresholds{plainCountBudget,totalMBBudget,overPlainBudget,overTotalMBBudget}` and `statsCrossCheck{scannedOnDisk,counted,matchesDisk}` — the last one counts the directory independently, so "what the tools see" can be compared with "what is on disk" instead of trusting our own index.
@@ -43,376 +44,376 @@
 - **Per-root counters**: `counters` were shared by every workspace in the host process while `root.path` described the caller's project; they are now per root, and `countersScope` says so.
 - **Unchanged guarantees**: nothing is deleted (`allowDelete` still `false` by default), compression stays lossless, and a name without a usable stamp is ordered by mtime.
 
-## 2026.11.17-91 (dev)
+## 2026.11.17-91
 
 - **Lossless backup docs + regression test**: the auto-backup README and `docs/AUTO_BACKUP_REDESIGN.md` state the lossless model (never delete; gzip older snapshots) and record the -90 live verification (2184 files / 24.5 MB, 1484/1484 gzip integrity, 401 legacy snapshots retained). Docs/test only: no runtime behavior change. (The added test was replaced in -92, when legacy names became first-class instead of invisible.)
 
-## 2026.11.17-90 (dev)
+## 2026.11.17-90
 
 - **Plain-budget fix**: the global count threshold is measured on plain snapshots (compression never lowers the file count), so compaction stops at the intended plain budget instead of gzipping everything.
 
-## 2026.11.17-89 (dev)
+## 2026.11.17-89
 
 - **Lossless backup history**: snapshots are never deleted. Older ones are gzipped once a per-file plain window or the global count/size threshold is crossed. `auto_backup_prune` is replaced by `auto_backup_compact` (compress by default; delete needs allowDelete + confirm), and new `auto_backup_history`/`auto_backup_show` make diffs between any two versions possible.
 
-## 2026.11.17-88 (dev)
+## 2026.11.17-88
 
 - **Prune readability**: `auto_backup_prune` reports filesShown/filesTotal so a truncated preview cannot be mistaken for the whole plan.
 
-## 2026.11.17-87 (dev)
+## 2026.11.17-87
 
 - **Prune grouping fix**: `auto_backup_prune` now groups snapshots by the true basename (batch names containing underscores no longer merge different files) and reports the basename grouping caveat.
 
-## 2026.11.17-86 (dev)
+## 2026.11.17-86
 
 - **Fix false compaction detection**: team-hooks2 records the measurement source + context window with each reading and only compares a drop when both match; a window/source change is ignored (logged, never injected) instead of being reported as compaction. Reminder text and status expose percentSource/window.
 
-## 2026.11.17-85 (dev)
+## 2026.11.17-85
 
 - **Round-2 gaps**: countsSummary separates deadLetters from retryable actionable; crossPermission.last locates the blocked delivery; message_bus_status carries versionIdentity/partOf; auto-backup large-file threshold lowered to 128 KB and a new `auto_backup_prune` tool can trim existing snapshots.
 
-## 2026.11.17-84 (dev)
+## 2026.11.17-84
 
 - **Single first-turn pointer**: session-network autoInject now defaults false; workbench pointer is the canonical one. Set session-network autoInject.enabled=true to opt back in.
 
-## 2026.11.17-83 (dev)
+## 2026.11.17-83
 
 - **Archive path ownership**: observed archivePath must also be inside the caller role archive root; docs/ARCHIVE_*.md can no longer be mistaken for an archive.
 
-## 2026.11.17-82 (dev)
+## 2026.11.17-82
 
 - **Archive root fallback**: team-hooks2 archiveReminder accepts `archiveRoot` (workspace-relative); find/resolve/canonical paths use it when team/members is read-only. Default unchanged.
 
-## 2026.11.17-81 (dev)
+## 2026.11.17-81
 
 - **Version caveat**: workbench_status now labels version as package metadata, lists observable markers, and warns that version may lag the loaded module generation; verify by new fields/wordings.
 
-## 2026.11.17-80 (dev)
+## 2026.11.17-80
 
 - **network live-only**: sessions are joined aliases + Host-live sessions only; DB-only rows are no longer promoted, and network reports liveCount/joinedAliasCount/dbOnlyCount with a truthful sessionsScope.
 
-## 2026.11.17-79 (dev)
+## 2026.11.17-79
 
 - **network sessions active-only**: session-network DB rows are included only when status is active; stale historical rows stay out of network_info.
 
-## 2026.11.17-78 (dev)
+## 2026.11.17-78
 
 - **network sessions**: filter stale session-network DB rows from network_info; active intercommunicating sessions remain and historical stale ids no longer inflate total.
 
-## 2026.11.17-77 (dev)
+## 2026.11.17-77
 
 - **network sessions from DB**: network_info now augments host-registry sessions with session-network DB rows, so known intercommunicating sessions without aliases appear with source=session-network-db.
 
-## 2026.11.17-76 (dev)
+## 2026.11.17-76
 
 - **network live sessions**: team-bus now injects the Host `sessions` service; readLiveAgents uses the global session store first, so unjoined live sessions are listed.
 
-## 2026.11.17-75 (dev)
+## 2026.11.17-75
 
 - **network_info live sessions**: readLiveAgents now prefers ctx.sessions.list(), so sessions outside the caller team are enumerated; falls back to agents.list when no global store exists.
 
-## 2026.11.17-74 (dev)
+## 2026.11.17-74
 
 - **network_info scope note**: sessions[] now labels itself as joined-aliases-only; live unjoined sessions are explicitly out of scope instead of silently missing.
 
-## 2026.11.17-73 (dev)
+## 2026.11.17-73
 
 - **Scope clarity**: message_bus_status countsSummary is explicitly global with countsMine, staleCount comes from joined[], and network_info includes live-agent sessions in addition to joined aliases.
 
-## 2026.11.17-72 (dev)
+## 2026.11.17-72
 
 - **RC9 observability**: every live send now returns targetPermission and replyExpectation, so callers can verify the target mode without guessing; pending reminder drops the duplicate unread count.
 
-## 2026.11.17-71 (dev)
+## 2026.11.17-71
 
 - **Residual clarity**: bind returns agent_home as basename with agent_home_path; message_routes explains retired/legacy; message_bus_status marks subenv deprecated; network_info pitfalls fix retained.
 
-## 2026.11.17-70 (dev)
+## 2026.11.17-70
 
 - **network_info pitfalls fix**: the host-registry fast path now imports buildPitfalls directly (modules.pitfalls was unavailable there) and returns its items; pitfalls full-text parse bug fixed.
 
-## 2026.11.17-69 (dev)
+## 2026.11.17-69
 
 - **RC3/RC1 residual**: network_info host-registry path now returns meetings + pitfalls (not empty arrays); bulletin_digest returns ok/matched/staleAfterHours/emptyReason; context_usage documents effective/pressure token semantics; message_bus_status adds caller-scoped countsMine; meeting_digest separates owned/unowned/absence pending actions.
 
-## 2026.11.17-68 (dev)
+## 2026.11.17-68
 
 - **RC9 reply visibility**: danger-full-access → confined delivery now returns `replyChannel` and a `TARGET_CANNOT_REPLY` warning; the tool description tells callers to use bulletin/meeting for the reply leg. The permission guard itself is unchanged.
 
-## 2026.11.17-67 (dev)
+## 2026.11.17-67
 
 - **RC8 pending notices**: reminders now key off unread/readAt only (read deliveries never re-trigger), produce the unread count they report, and recommend message_queue({unreadOnly:true}). Regression covers total>0/unread=0.
 
-## 2026.11.17-66 (dev)
+## 2026.11.17-66
 
 - **Pointer/memory guidance**: workbench pointer now declares itself the capability index and points to the separate session-network brief; memory_remember documents the literal tag/header rule that produces quality 100.
 
-## 2026.11.17-65 (dev)
+## 2026.11.17-65
 
 - **Recall labels**: tool output now says tasks(assigned)/memory(global) and includes the unassigned board count; UNBOUND_SESSION regression asserts the bind hint.
 
-## 2026.11.17-64 (dev)
+## 2026.11.17-64
 
 - **Gap remediation (RC1-RC5)**: added effective/summary fields to team_hooks_status, message_bus_status, auto_backup_status and workbench_status; fixed archivePath validation, assigned/unassigned task counts, memory/global labels, UNBOUND_SESSION and MEETING_FINALIZED hints, cross-permission guidance, pitfalls full text, and consequence boundaries on destructive tools.
 
-## 2026.11.17-63 (dev)
+## 2026.11.17-63
 
 - **Settings schema fix**: `message-bus.notFoundPolicy` is a volatile string (validated/normalized) instead of a volatile enum union. DSH `settings.describe` walked the enum union into an undefined node and failed with `Cannot read properties of undefined (reading 'meta')`; this fixes the Models/General settings load.
 
-## 2026.11.17-62 (dev)
+## 2026.11.17-62
 
 - **CR regressions**: added tests for Web delete default-disable and no-arg `collaboration_recall` caller scoping.
 
-## 2026.11.17-61 (dev)
+## 2026.11.17-61
 
 - **CR cleanup**: removed dead apartment team Remote branches/assertion, stale team read-only tool names, hardcoded bulletin snapshot path fixed; CAPABILITY_AUDIT/agent-apartment README rewritten for 11 rows and retired team tools.
 
-## 2026.11.17-60 (dev)
+## 2026.11.17-60
 
 - **CR fixes**: Web Remote delete now defaults to disabled (`webUi.allowDelete=false`, operator opt-in); `collaboration_recall()` no-arg permission fixed; README corruption/version/table and workbench package entry corrected.
 
-## 2026.11.17-59 (dev)
+## 2026.11.17-59
 
 - **Restore plugin-console**: reintroduced the proven plugin-console row/client as the single self-made settings UI; removed the experimental collaboration settings section and native row-config entries. DSH native row config remains deferred.
 
-## 2026.11.17-58 (dev)
+## 2026.11.17-58
 
 - **Settings inject fix**: pass configForms/layout from the client context into the settings section; the custom cards no longer fall back to the unavailable early scope.
 
-## 2026.11.17-57 (dev)
+## 2026.11.17-57
 
 - **Settings suite**: renamed the settings tab to 工具集设置; custom cards now render only served namespaces, show current values, mark restart/native-only fields, and hide rows without a config namespace. More message-bus/context fields are volatile so they are editable.
 
-## 2026.11.17-56 (dev)
+## 2026.11.17-56
 
 - **Custom config cards**: 协作设置 now renders editable cards through `configForms.get(ns)` for message-bus/context-sentinel/auto-backup/host-relaunch/workbench; non-volatile fields stay read-only. This bypasses the native row-config rowId namespace mismatch.
 
-## 2026.11.17-55 (dev)
+## 2026.11.17-55
 
 - **Team removal (S1-S3)**: removed apartment team/member/task-role tools and `legacyTeams`; `collaboration_recall` now omits teams/roles/taskRoles/teamTasks; Apartment UI keeps only Agent/Leases/Experience/Backups. Global bulletin-board, meetings, aliases and leases remain.
 
-## 2026.11.17-54 (dev)
+## 2026.11.17-54
 
 - **Fix lease availability**: the `legacyTeams=false` gate now hides only apartment team/task-role tools; lease tools remain registered.
 
-## 2026.11.17-53 (dev)
+## 2026.11.17-53
 
 - **Team conflict containment**: apartment team/membership/task-role tools are now opt-in (`legacyTeams=false` by default); DSH-native teams/session identity remain authoritative. Existing team data stays readable, not writable.
 
-## 2026.11.17-52 (dev)
+## 2026.11.17-52
 
 - **Retire captain team tools**: `agent-workflows` now mounts prompt-forge only; `team_init` / `team_members_check` and captain templates are removed. DSH-native teams are authoritative; plugin team design is retired incrementally.
 
-## 2026.11.17-51 (dev)
+## 2026.11.17-51
 
 - **P1 cleanup**: removed legacy captain pipe2/member templates and the unused plugin-console package/export; team_init no longer writes pipe2 files. Native row-config namespace limitation is deferred.
 
-## 2026.11.17-50 (dev)
+## 2026.11.17-50
 
 - **Row config availability**: mark auto-backup enabled/backupDir and workbench pointer/statusTool/artifactTool volatile so the native `plugins.row.config` page receives a writable form.
 
-## 2026.11.17-49 (dev)
+## 2026.11.17-49
 
 - **Native row configuration**: register `plugins.row.config` entries for message-bus/context-sentinel/auto-backup/host-relaunch/workbench rows, so the native Plugins page gains a “配置 {row}” page with write support; no plugin-console restoration needed.
 
-## 2026.11.17-48 (dev)
+## 2026.11.17-48
 
 - **Settings editable**: fixed namespace mapping (message-bus/context/auto-backup/host-relaunch/workbench); volatile boolean fields render inline toggles through native `configForms.mutate`; non-volatile rows show current value or “需原生配置/重启” plus per-row config action.
 
-## 2026.11.17-47 (dev)
+## 2026.11.17-47
 
 - **Remove plugin-console residual client**: the bundle now composes only message-center + host-relaunch client halves; the console UI is gone (10 rows). Settings index remains in `settings.section`.
 
-## 2026.11.17-46 (dev)
+## 2026.11.17-46
 
 - **Settings hub**: added a curated `协作设置` settings.section (safety/recall/bus/runtime index) that reads native `configForms` and deep-links to native Plugins for writes; removed the duplicate `plugin-console` row (10 rows).
 - **Recall acceptance**: own-session recall passes; cross-session non-operator remains WARN until a second bound session is available.
 
-## 2026.11.17-45 (dev)
+## 2026.11.17-45
 
 - **Recall authorization**: `collaboration_recall`/`apartment_collaboration_brief` now rejects a non-operator `sessionId` for another session with `APARTMENT_OPERATOR_REQUIRED` instead of returning its brief.
 
-## 2026.11.17-44 (dev)
+## 2026.11.17-44
 
 - **Recall safety**: `collaboration_recall` now excludes completed/terminated tasks from assigned counts/rows and returns only basenames for task workspace and lease workDir; the brief text points at `collaboration_recall()`.
 
-## 2026.11.17-43 (dev)
+## 2026.11.17-43
 
 - **Collaboration recall**: `collaboration_recall` (alias of `apartment_collaboration_brief`) now includes read-only identity/roles, aliases, tasks, leases, memory keys (no bodies), and the artifact pointer; memory bodies still require `memory_search`.
 - **Duplicate reduction**: `subenv.allowTasks` defaults false (deprecated custom task runner); the custom Subenv card is removed from 协作网络. Use DSH subagent/agentTeams for execution.
 - **Audit**: final plugin capability/duplication plan is recorded in `docs/PLUGIN_SET_AUDIT_20261118.md`.
 
-## 2026.11.17-42 (dev)
+## 2026.11.17-42
 
 - **Subenv host LLM diagnostics**: temporary chunk-type diagnostics and `block-end` text fallback; host provider integration retained for external/experimental use only.
 
-## 2026.11.17-41 (dev)
+## 2026.11.17-41
 
 - **Subenv host LLM text**: also assemble `block-end` text blocks when a provider emits no `text-delta`, so completed tasks return their assistant text instead of an empty result.
 
-## 2026.11.17-40 (dev)
+## 2026.11.17-40
 
 - **Subenv submit tool**: snapshot the submit result to plain JSON before returning it, so the tool output boundary accepts queued/running task views.
 
-## 2026.11.17-39 (dev)
+## 2026.11.17-39
 
 - **Subenv task output**: task views omit `undefined` fields so `subenv_task_submit/get/list` are lossless JSON and callable as tools; completed results stay present, queued/running tasks do not carry a fake `result`.
 
-## 2026.11.17-38 (dev)
+## 2026.11.17-38
 
 - **Embedded subenv uses host `ctx.llm`**: removed the separate `SUBENV_PROVIDER_JSON`/API-key requirement for embedded mode; provider/model are selected from DSH (`subenv.provider/model`, empty = first available). The task runner consumes the host LLM stream. External RPC mode remains opt-in.
 
-## 2026.11.17-37 (dev)
+## 2026.11.17-37
 
 - **Memory operator reveal**: `memoryPage` masks content again; `memoryReveal({id,confirm:"REVEAL"})` is gated by `webUi.allowMemoryReveal` (default false), returns one memory body, and appends a body-free `reveal-audit.jsonl` row. 协作网络 shows a per-row “显示内容” action. Tests cover config/confirm/audit.
 
-## 2026.11.17-36 (dev)
+## 2026.11.17-36
 
 - **Single collaboration tab**: removed the duplicate `collaboration` sidebar/main/settings entry; the existing 协作网络 page remains the single operational console.
 - **Subenv section**: 协作网络 now includes an embedded Subenv card with status/provider and task results/conversation content.
 - **Legacy detail restored**: Web `tasksPage/taskDetail/memoryPage/meetingDetail` return full content again for the operational console; the new visibility API remains the redacted read-only layer.
 
-## 2026.11.17-35 (dev)
+## 2026.11.17-35
 
 - **Subenv visibility**: visibilitySummary now surfaces embedded subenv state/mode/provider (degraded = partial) and the collaboration overview shows the mode/provider note; the Subenv row renders its meta instead of only "degraded".
 
-## 2026.11.17-34 (dev)
+## 2026.11.17-34
 
 - **Embedded subenv**: same-process provider adapter + task runner; no port/token; Subenv tab reads embedded status; `subenv_task_submit/get/list/cancel` tools. `subenv.mode` defaults `embedded`; external RPC remains opt-in.
 
-## 2026.11.17-33 (dev)
+## 2026.11.17-33
 
 - **Collaboration UI filters**: Inbox/Tasks/Meetings/Memory now expose a keyword input, status select (tasks/meetings), Apply/Clear, and Enter-to-apply; all filters go through `visibilityPage`.
 
-## 2026.11.17-32 (dev)
+## 2026.11.17-32
 
 - **Subenv UI bridge**: host `subenvStatus` probes the local sidecar (health/capabilities/provider/tasks) with a bearer token from `SUBENV_TOKEN`; the Collaboration Center Subenv tab shows online/offline/provider/task status, never the token. 3 regression tests.
 - **Legacy Web redaction**: Web Remote `tasksPage`/`taskDetail` strip description/metadata; `memoryPage` strips content; `meetingDetail` recursively removes body/content. Tool APIs keep full data.
 
-## 2026.11.17-31 (dev)
+## 2026.11.17-31
 
 - **Visibility filters**: `visibilityPage` now forwards task status/assignee/query, meeting status/query, memory scope/query, and message keyword filters; the response echoes `filters`.
 
-## 2026.11.17-30 (dev)
+## 2026.11.17-30
 
 - **Read-only capability declaration**: `visibilitySummary` now returns `capabilities:{reads:true,writes:false,reveal:false}`; the collaboration center is explicitly read-only (no unauthenticated destructive controls). README scope wording updated.
 
-## 2026.11.17-29 (dev)
+## 2026.11.17-29
 
 - **Task evidence JSON fix**: `visibilityDetailOf` now parses SQLite text metadata before reading `completion.evidence`; corrupt metadata degrades to no evidence instead of throwing. Tests cover object, JSON-string, and corrupt forms.
 
-## 2026.11.17-28 (dev)
+## 2026.11.17-28
 
 - **Host-enforced scope**: removed client-supplied `profileId`/`workspaceId`; summary returns `scope:{mode:"host",enforced:true}`. One host serves one DSH profile, so there is no fake multi-profile selector.
 
-## 2026.11.17-27 (dev)
+## 2026.11.17-27
 
 - **Detail projection tests**: `visibilityDetailOf` is a pure projection; tests cover body-free messages, nested task evidence, redaction, and NOT_FOUND. Host `visibilityDetail` delegates to it.
 
-## 2026.11.17-26 (dev)
+## 2026.11.17-26
 
 - **Visibility contract hardening**: `visibilitySummary` now exposes an aggregate `state` (`partial` when any card is unavailable); `visibilityPage` returns stable `version`, `nextCursor`, and `error:null` via `visibilityPageMeta`; tests cover pagination fields.
 
-## 2026.11.17-25 (dev)
+## 2026.11.17-25
 
 - **Explicit single-profile scope**: `visibilitySummary` now returns `scopeMode:"single-profile"` and `warnings:["db-scope-not-enforced"]`; the UI states this limitation instead of implying multi-profile isolation. MF-3 remains a WARN until a host scope API exists.
 
-## 2026.11.17-24 (dev)
+## 2026.11.17-24
 
 - **Visibility review fixes**: task page rows now strip `description`/`metadata` via `safeTaskView`; task evidence is read from `detail.task.metadata.completion.evidence`; Overview now consumes `visibilitySummary` and shows its as-of.
 
-## 2026.11.17-23 (dev)
+## 2026.11.17-23
 
 - **Runtime/evidence view**: the Runtime tab reads apartment status (counts only, no paths); task/message detail now renders a separate evidence block and redaction markers. Subenv remains an explicit `SUBENV_NOT_CONFIGURED` state until its bridge lands.
 
-## 2026.11.17-22 (dev)
+## 2026.11.17-22
 
 - **Collaboration Inbox/Tasks views**: tabs now call `visibilityPage`; Inbox and Tasks render read-only lists and load `visibilityDetail` on selection, with redaction markers. No body/content is rendered by default.
 
-## 2026.11.17-21 (dev)
+## 2026.11.17-21
 
 - **Visibility page/detail API**: `visibilityPage` returns safe message/task/meeting/memory rows (no body/content) with `ready|empty|unavailable`; `visibilityDetail` returns a body-free message or task detail plus evidence/redacted fields. Unknown domains return `DOMAIN_UNAVAILABLE`.
 
-## 2026.11.17-20 (dev)
+## 2026.11.17-20
 
 - **Visibility summary API**: `visibilitySummary({profileId,workspaceId})` returns six read-only cards (`ready|empty|unavailable`), per-domain state, counts, as-of, and no body/content; missing scope returns `SCOPE_REQUIRED`. Runtime/subenv remain explicitly unavailable until later waves.
 
-## 2026.11.17-19 (dev)
+## 2026.11.17-19
 
 - **Collaboration Center shell**: a second sidebar entry (`collaboration`, order 3) with a six-card overview and tabs for inbox/tasks/meetings/memory/runtime/subenv; the page reads existing message/task/memory/meeting remotes, defaults to no body, and marks unavailable domains instead of showing fake zeros. A settings section is registered at order 25.
 
-## 2026.11.17-18 (dev)
+## 2026.11.17-18
 
 - **Meeting action lifecycle**: `meeting_action_update` lets a participant/convener set one sidecar action's status/owner/due; completed/closed/cancelled actions stop appearing in `meeting_digest`, while the sidecar remains auditable.
 
-## 2026.11.17-17 (dev)
+## 2026.11.17-17
 
 - **Read audit**: every successful `message_read` appends a body-free row to `read-audit.jsonl` (actor, target, from/to, offset/limit, result). This extends send/purge auditing to reads without exposing body text.
 
-## 2026.11.17-16 (dev)
+## 2026.11.17-16
 
 - **Memory supersede**: `memory_supersede` inserts a replacement row under a derived audit key and sets the old row's `superseded_by`; `memory_search`/`memory_list` hide superseded rows by default and expose them with `includeSuperseded:true`. The old row is retained, never silently overwritten.
 
-## 2026.11.17-15 (dev)
+## 2026.11.17-15
 
 - **Web forget audit + purge test**: the Web Remote `memoryForget` path now appends a body-free `forget-audit.jsonl` row; the enabled `message_purge` path is covered by a regression test asserting `purge-audit.jsonl`.
 
-## 2026.11.17-14 (dev)
+## 2026.11.17-14
 
 - **Memory-forget operator identity**: `memory_forget` now requires `sandboxPolicy.resolve(session).mode === 'danger-full-access'` in addition to `allowForget:true`; a normal workspace-write session is FORBIDDEN even when the config flag is on.
 - **Purge tombstone**: `message_purge` appends a body-free `purge-audit.jsonl` tombstone (actor/all/before/deletedMessages) before returning; the default path is still disabled (`allowPurge:false`).
 
-## 2026.11.17-13 (dev)
+## 2026.11.17-13
 
 - **Queue default scoping**: `message_queue()` without `to` now defaults to the caller session instead of listing the whole global queue; explicit cross-recipient `to` remains FORBIDDEN.
 - **Web memory-forget gate**: the Web Remote `memoryForget` method is disabled unless `webUi.allowMemoryForget:true` and now requires `confirm:"FORGET"`; the message-bus tool path is separately gated by `allowForget`.
 
-## 2026.11.17-12 (dev)
+## 2026.11.17-12
 
 - **Ack/queue recipient checks**: `message_ack` now marks only messages the caller may read; a third-party or missing caller receives `denied` entries and no read receipt. `message_queue({to})` rejects a target that is not the caller. This closes the remaining P0-2 bypass found by the fourth verification while `message_purge` remains disabled unless `allowPurge:true`.
 
-## 2026.11.17-11 (dev)
+## 2026.11.17-11
 
 - **Lease fencing and ownership**: apartment leases add a monotonic `fencing_token` per task, reject a second active lease for the same task with `LEASE_CONFLICT`, require the lease owner on release, and return `released:false` for an already released lease. Existing databases get the additive column migration.
 
-## 2026.11.17-10 (dev)
+## 2026.11.17-10
 
 - **Send audit**: every accepted `message_send` appends one body-free row to `send-audit.jsonl` (actor, target, messageId, subject, bytes, sha256, priority/test/projectScope, targetState). This closes the 0-send-audit gap without changing delivery semantics.
 
-## 2026.11.17-9 (dev)
+## 2026.11.17-9
 
 - **Caller-scoped job reaper**: `job_reap` lists only the calling session's live jobs older than `staleMs` (default 15 min); it is dry-run by default, and `dryRun:false` + `confirm:"REAP"` requests cancellation for exactly those jobs. This is a real reaper, not only a digest warning.
 
-## 2026.11.17-8 (dev)
+## 2026.11.17-8
 
 - **Memory forget operator gate**: `memory_forget` is disabled unless `allowForget:true`; when enabled it requires `confirm:"FORGET"` and appends an id/scope/key/source-session audit row to `memory/forget-audit.jsonl` before returning.
 
-## 2026.11.17-7 (dev)
+## 2026.11.17-7
 
 - **Web body exposure default-off**: `webUi.exposeBody` defaults to false. Because the Web Remote has no caller identity, `messageBus.get` returns `bodyRedacted:true` and list/snippet text is empty unless an operator explicitly opts in. This prevents the browser UI path from becoming an unauthenticated body disclosure channel.
 
-## 2026.11.17-6 (dev)
+## 2026.11.17-6
 
 - **Default stale digest**: `bulletin_digest` now applies `staleAfterHours=24` when the caller supplies neither an SLA nor `updatedBefore`; stale active tasks are visible without requiring a remembered SLA. Explicit filters still win.
 
-## 2026.11.17-5 (dev)
+## 2026.11.17-5
 
 - **Archive ownership**: the manual-compaction reminder resolves the caller's own `team/members/<role>/ARCHIVE_*.md`; a remembered foreign archive path is ignored, and the fallback is the latest archive in the caller's role directory. This prevents cross-role recovery from injecting another agent's conclusions.
 
-## 2026.11.17-4 (dev)
+## 2026.11.17-4
 
 - **Artifact manifest + current pointer**: new `artifact_manifest` tool hashes a real build artifact, writes an immutable content-addressed manifest under `$DSH_HOME/artifacts/manifests/`, and optionally promotes it to the single `artifacts/current.json` pointer; prior pointers are archived under `history/`. Promotion is explicit, so a rebuild cannot silently overwrite the final pointer without a manifest.
 
-## 2026.11.17-3 (dev)
+## 2026.11.17-3
 
 - **Task completion evidence**: `bulletin_task_complete` now requires `{artifactId, sha256, checkResult}`; invalid/missing evidence is rejected, the completion is stored in task metadata, and state+event are written in one transaction. The generic `bulletin_task_update` path can no longer set `status=completed`.
 - **Workbench self-report**: `workbench_status` now reports the installed `dsh-util-plugs` bundle itself, not only its component package names.
 
-## 2026.11.17-2 (dev)
+## 2026.11.17-2
 
 - **Message-bus P0 hardening**: `message_read` (and its legacy alias) now allows only the recipient or sender; a missing or third-party caller session returns `FORBIDDEN` without writing a read receipt. Legacy `pipe2_queue` is caller-scoped and rejects cross-recipient `to`; it no longer exposes another recipient's body. Wake envelopes carry `source.kind:'peer-message'` with `fromSession`/`fromDisplay` instead of pretending to be a human `kind:'user'` turn; mixed-sender/remote batches are unattributed. Absence detection adds `unreadSummary`/`counts.unread`, and the pending reminder also fires for unread messages. Root and vendor message-bus versions bumped to 2026.11.17-2.
 
-## 2026.11.17-1 (dev)
+## 2026.11.17-1
 
 - **Agent Hub reliability**: panel/slot stays registered without an active conversation; the apartment remote is resolved lazily with scope.get, so an unmounted apartment no longer removes the whole entry.
 - **Delivery policy**: targetState/deliveryState/reasonCode/route, maxBodyChars 100000, notFoundPolicy default reject, queue/audit paging and undelivered filters.
@@ -420,17 +421,17 @@
 - **Web UI**: meeting detail load-more, read-only Web receipts, README demo GIFs.
 - **Clean-profile E2E**: dsh e2e-ui2 profile-selection and install freshness verified.
 
-## 2026.11.16-4 (dev)
+## 2026.11.16-4
 
 - **Removed `local-worker` row/tools**: local models now use DSH's own provider selection (`llm-pi-ai` Local Ollama) with `subagent` or a new session; no separate worker plugin. Bundle is 11 rows.
 
-## 2026.11.16-3 (dev)
+## 2026.11.16-3
 
 - **Panel naming**: the former Agent Network entry is now **协作网络 / Agent Hub** with page title **智能体协作网络 / Agent Collaboration Network**, covering boards/tasks, apartment storage and messages; technical row ids remain stable.
 - **Agent Memory (new row `agent-memory`)**: persistent SQLite memory (`$DSH_HOME/memory/memory.sqlite`) with `memory_remember/search/list/forget/status`, scope/key upsert, tags and source session.
 - **Bulletin board interaction**: board selection, per-board status filters, task list with assignee/priority/dependency/blocked state and expandable task detail; message-list snapshots now carry full task fields.
 
-## 2026.11.16-2 (dev)
+## 2026.11.16-2
 
 - **Agent Apartment (new row `agent-apartment`)**: centralized agent homes/AGENTS.md/skills/tools, workspace leases, many-to-many teams/memberships, task-role bindings, experience records, legacy `team/members` import, root pointer + backup/migration/restore tools (`apartment_set_root`, `apartment_migrate`, `apartment_backup`, `apartment_restore`, `apartment_lease_reap`, `apartment_verify`); destructive root operations require danger-full-access; Agent Network panel has storage/migrate/backup/restore/verify buttons.
 - **Agent Network UI polish**: network-node sidebar icon, hero header, bulletin-board card grid/status pills, apartment action bar with busy/disabled state and success/danger feedback; fixed apartment Remote parameter descriptors (`backup(label)` etc.) and embedded read-only network snapshots for race-free rendering.

@@ -22,7 +22,7 @@ description: >-
 > 只做 shadow 记录（不硬拦）；阈值与回退规则由配置/审计数据校准。
 
 ## 0 何时用 / 不用
-- ✅ 收到一个可执行任务、准备开工前；或准备 `spawn_teammate`/`send_message` 派活前。
+- ✅ 收到一个可执行任务、准备开工前；或准备用 `subagent` / `subagent_fork` 派子智能体、用 `send_message` 派活前。
 - ✗ 纯问答、单条命令查询、已在执行中的小步骤（不要每个动作重判）。
 
 ## 1 判定流程（≤60 秒，按顺序）
@@ -55,7 +55,7 @@ description: >-
 ```
 - 写范围必须**互斥**：同一文件同一时刻只一个写者；并行前在任务卡写明 scope。
 - 版本指纹**由任务包自带**，不要让队员去猜；过期值必须显式标注。
-- 派出去前先 `list_agents` 核对目标存在；`send_message` 到 inactive 成员会启动它一轮。
+- 派出去前先 `list_agents` 核对目标存在；Team 内委派用 DSH-native `subagent` / `subagent_fork`，跨会话通知用 `send_message({agent})` 或 `message_send`。`send_message` 到 inactive 成员会启动它一轮。
 
 ## 4 并行与依赖
 - 可并行条件：只读任务，或写范围互斥（不同目录/文件）；否则串行并说明依赖。

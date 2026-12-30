@@ -1,5 +1,7 @@
 # P2 自主召回 backlog 关闭清单（2026-11-17）
 
+> **Historical snapshot — archived 2026-12-30.** This record was written during the 2026-11-17/18 development cycle against the pre-vendor source layout. Commands, paths, test counts and live-state snapshots reflect that time and may no longer match the current bundle. Current capabilities are described in [`../../README.md`](../../README.md), [`../../CAPABILITY_AUDIT.md`](../../CAPABILITY_AUDIT.md) and the per-row READMEs under `vendor/`.
+
 > 来源：R4 §2.2。本清单的目标不是“全部写代码”，而是每项都有明确处置，避免残留为模糊待办。
 > 处置：COVERED（已被 P1/P0 覆盖）、ACCEPTED（有意保持人工/低频）、EXTERNAL（不在本 repo 可控范围）、DEFERRED（有明确下一触发条件）。
 

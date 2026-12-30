@@ -116,6 +116,17 @@ CJK 串变成**相邻 token 短语**，因此多字中文等同于子串匹配�
 - 环路按**路径**切断：同一路径上不重复访问，自引用图也能终止。
 - `direction: "in"` 走反向边（`src`/`dst` 互换），`both` 取两个方向的并集。
 
+## Bulk import
+
+Two helper scripts import through the row's own tools, so validation matches what an agent gets:
+
+```bash
+node scripts/import-graph.mjs <graph.json> [--graph default] [--dry-run]
+node scripts/import-aliases.mjs <aliases.json> [--graph default] [--include-weak] [--dry-run]
+```
+
+`graph.json` is `{ nodes: [{id, kind?, name?, body?, props?}], edges: [{src, rel, dst, props?}] }`; an edge whose endpoint is absent from `nodes` is reported before import. `aliases.json` supplies alias groups; the script reports which surface forms expansion used and the FTS5 expression it produced.
+
 ## Example
 
 ```js
@@ -136,5 +147,5 @@ kg_dump({ format: 'mermaid' })
 ## Self-test
 
 ```bash
-node scripts/test-knowledge-graph.mjs   # 6 tools, 遍历/方向/过滤/FTS/环/自动建点
+node scripts/test-knowledge-graph.mjs   # traversal, edge props, FTS, CJK, alias expansion, weak forms, deletes, weakExcluded
 ```

@@ -1,5 +1,7 @@
 # pipe2 / 旧工具迁移对照
 
+> **Historical snapshot — archived 2026-12-30.** This record was written during the 2026-11-17/18 development cycle against the pre-vendor source layout. Commands, paths, test counts and live-state snapshots reflect that time and may no longer match the current bundle. Current capabilities are described in [`../../README.md`](../../README.md), [`../../CAPABILITY_AUDIT.md`](../../CAPABILITY_AUDIT.md) and the per-row READMEs under `vendor/`.
+
 `pipe2_*` 与旧 team 工具已下线；当前环境不再注册这些名字。调用会得到 `unknown tool`。
 
 | 旧工具 | 状态 | 当前替代 |

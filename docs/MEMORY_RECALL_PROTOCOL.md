@@ -3,9 +3,9 @@
 本文件是「什么时候搜记忆、搜什么、什么时候写记忆」的固定流程，供所有 DSH 会话引用。
 首轮指针只给一句入口（`memory_search`/`memory_list` → `memory_remember`），具体口径以本文为准。
 
-- 工具：`memory_search` / `memory_list` / `memory_remember` / `memory_forget` / `memory_status` / `memory_quality`（由 `agent-memory` row 提供）。
+- 工具：`memory_search` / `memory_list` / `memory_remember` / `memory_supersede` / `memory_forget` / `memory_digest` / `memory_status` / `memory_quality`（由 `agent-memory` row 提供）。
 - 存储：本机 SQLite（默认 `~/.dsh/memory/memory.sqlite`，可用 `DSH_MEMORY_DB` 覆盖），不写入 workspace/vendor。
-- 分区（scope）：`project`（默认）/ `agent`（仅本 agent 的偏好）/ `global`（跨项目稳定规则）。
+- 分区（scope）：`project`（默认）/ `agent`（仅本 agent 的偏好）/ `global`（跨项目稳定规则）。历史遗留的 `team` 行可能仍在库中，只读保留。
 
 ## 1. 何时搜索
 
@@ -77,6 +77,7 @@ Next: 下一步/负责人/复核方式
 - `tags` 建议至少 `project`、`domain`、`kind`；缺失只告警。
 - `key` 使用 `<project>/<domain>/<topic>`（2–5 段，优先 3 段）；`scope=project` 必须有 key，且第一段必须存在并按项目标识命名。
 - 写完在回复中报告 `id`、`updated`（更新已有 key 时为 `true`）与 `quality.ok`。
+- `memory_digest` 只返回计数、scope 分布、质量摘要与最新 key，不含正文；`digestInjection` 开启（默认）时，首轮注入一条每会话一次的 `[memory-digest]` 摘要消息。
 
 ### quality 契约（M1）
 
@@ -101,11 +102,12 @@ Next: 下一步/负责人/复核方式
 ## 5. 避免重复与冲突
 
 1. 写前先 `memory_search` 同 key/同主题；已有条目就更新。
-2. 合并旧内容而不是堆叠；被取代的内容可删除或用一句话注明 supersedes。
+2. 合并旧内容而不是堆叠；内容被替代时优先 `memory_supersede({ id, content, tags })`：旧行保留作审计并标记 `superseded_by`，默认 search/list 不再返回（`includeSuperseded:true` 可查）。
 3. 同类事实只保留一个 scope。
-4. 过时/错误条目用 `memory_forget({ id })` 清理；删除前确认 id，误删后需重写。
-5. 用 `memory_status` 查看库位置、条目数与 scope 分布，排查“为什么搜不到”。
+4. 仅当条目错误且不应保留时才用 `memory_forget({ id, confirm: "FORGET" })`：需运营者开启 `allowForget:true`（默认 `false`）且会话为 operator（danger-full-access）；删除不可逆，并写入 `memory/forget-audit.jsonl`。Web 端删除另需 `webUi.allowMemoryForget:true`。
+5. 用 `memory_status` 查看库位置、条目数、scope 分布与 digest 配置，排查“为什么搜不到”。
 6. 收尾或周期巡检用 `memory_quality`；存量不合规只标注/逐条更新，不批量重写。
+7. Web 记忆页默认只显示脱敏内容；运营者可在 `webUi.allowMemoryReveal:true` 时逐条确认显示，并写入 `memory/reveal-audit.jsonl`。
 
 ## 6. 隐私与安全
 
@@ -132,7 +134,7 @@ Next: 下一步/负责人/复核方式
 - [ ] 新写入 `quality.ok=true`，或已知 issues/warnings 且准备后续修复？
 - [ ] 收尾用 `memory_quality` 看过本项目条目？
 - [ ] 没有密钥、隐私、真实路径、会话 UUID？
-- [ ] 过时条目已清理或标注？
+- [ ] 过时条目已用 `memory_supersede` 替代或标注，而不是随意 `memory_forget`？
 
 ## 9. 示例
 
@@ -153,7 +155,7 @@ memory_remember({
   content: `[project=dsh-util-plugs | workspace=<workspace> | domain=memory | updated=2026-11-17]
 What: 首轮指针含 memory_search/memory_list 召回与 memory_remember 固化（MEM2）。
 Why: 让新会话先召回、收尾固化，减少重复劳动。
-Where/Evidence: docs/toolbox/MEMORY_RECALL_PROTOCOL.md
+Where/Evidence: docs/MEMORY_RECALL_PROTOCOL.md
 Status/Decision: 已生效；M1 同时提供 quality 告警与只读巡检。
 Next: 新写入使用本模板，收尾跑 memory_quality。`,
   tags: ["project", "domain", "kind"],
