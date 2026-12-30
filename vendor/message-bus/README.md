@@ -104,7 +104,7 @@ Send with `message_send`; read with `message_queue` / `message_read`; acknowledg
 ### Permissions, compatibility & privacy
 
 - Local SQLite only; no network calls and no credentials.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Uninstall leaves the database for recovery; delete it manually when appropriate.
 
 ### Tests & uninstall
@@ -177,7 +177,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
 ### 权限、兼容与隐私
 
 - 仅本地 SQLite；无网络请求、无凭据。
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
 - 卸载不会删除数据库，便于恢复；需要时再手动清理。
 
 ### 测试与卸载

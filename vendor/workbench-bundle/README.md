@@ -41,7 +41,7 @@ Toggle the status tool and the first-turn pointer; component features keep their
 ### Permissions, compatibility & privacy
 
 - Reads local profile metadata only; no network calls and no credentials.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Local-first; uninstall removes the plugin entries but leaves local data.
 
 ### Tests & uninstall
@@ -89,7 +89,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
 ### 权限、兼容与隐私
 
 - 仅读取本地 profile 元数据；无网络请求、无凭据。
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
 - 本地优先；卸载会移除这些插件项，但保留本地数据。
 
 ### 测试与卸载

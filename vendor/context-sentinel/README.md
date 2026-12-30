@@ -43,7 +43,7 @@ Ask the agent to call `context_usage()` for a read-only occupancy report, or `co
 ### Permissions, compatibility & privacy
 
 - Read-only by default; write-related guard rails are opt-in.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Local-first: no network calls and no credentials. State stays under `$DSH_HOME`.
 
 ### Tests & uninstall
@@ -93,7 +93,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
 ### 权限、兼容与隐私
 
 - 默认只读；写相关护栏需显式开启。
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
 - 本地优先：无网络请求、无凭据；状态保存在 `$DSH_HOME`。
 
 ### 测试与卸载

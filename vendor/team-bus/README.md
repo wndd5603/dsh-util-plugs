@@ -45,7 +45,7 @@ Enable/disable the plugin and set its local data directory. Identity/alias/meeti
 ### Permissions, compatibility & privacy
 
 - Local SQLite and workspace reads only; no network calls and no credentials.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Team data is local; uninstall retains data for recovery.
 
 ### Tests & uninstall
@@ -94,7 +94,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#v2026.11.5-9
 ### 权限、兼容与隐私
 
 - 仅本地 SQLite 与允许的工作区读取；无网络请求、无凭据。
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
 - 团队数据保存在本地；卸载后保留以便恢复。
 
 ### 测试与卸载

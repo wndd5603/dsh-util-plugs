@@ -26,7 +26,7 @@ S6 must be verified by a fresh-context `subagent` (never `subagent_fork`) and re
 
 - DSH-native teams are authoritative; this row does not create plugin team rosters/tasks.
 - Local-first: no network calls and no credentials.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Writes stay in the workspace or `$DSH_HOME`.
 
 ## License

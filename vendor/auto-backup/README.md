@@ -70,7 +70,7 @@ file_backups/rollback-anchors-20261121/        ← subdirectory: never scanned
 ### Permissions, compatibility & privacy
 
 - Local backups only; no network calls and no credentials.
-- DeepSeek Harness `>=0.2.0 <0.3.0`; Node.js `>=24`.
+- DeepSeek Harness `>=0.2.0 <0.5.0`; Node.js `>=24`.
 - Uninstall does not delete existing backups; remove them manually when appropriate.
 
 ### Tests & uninstall
@@ -141,7 +141,7 @@ file_backups/回滚锚点_20261121/                 ← 子目录：永不被扫
 ### 权限、兼容与隐私
 
 - 仅本地备份；无网络请求、无凭据。
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`。
 - 卸载不会删除已有备份；需要时手动清理。
 
 ### 测试与卸载
