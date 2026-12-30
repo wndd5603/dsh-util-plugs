@@ -2,7 +2,7 @@
   "name": "dsh-util-plugs",
   "version": "2026.11.17-97",
   "private": true,
-  "description": "Self-contained DeepSeek Harness bundle with context sentinel, message/team buses, bulletin-board task board, agent apartment, persistent agent memory, a local knowledge graph, agent workflows, workbench, auto backup, safe host relaunch and a unified plugin console (twelve switchable rows).",
+  "description": "Self-contained DeepSeek Harness bundle with context sentinel, message/team buses, bulletin-board task board, agent apartment, persistent agent memory, a local knowledge graph, agent workflows, workbench, auto backup and safe host relaunch (eleven switchable rows).",
   "author": "wndd5603 <2863689939@qq.com>",
   "license": "MIT",
   "type": "module",
@@ -41,7 +41,6 @@
     "./plugins/host-relaunch": "./plugins/host-relaunch.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
-    "./plugins/plugin-console": "./plugins/plugin-console.js",
     "./plugins/knowledge-graph": "./plugins/knowledge-graph.js"
   },
   "files": [
@@ -84,7 +83,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.2.0 <0.3.0"
+    "dsh": ">=0.2.0 <0.5.0"
   },
   "main": "./index.js"
 }

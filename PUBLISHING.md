@@ -54,10 +54,12 @@ dsh --profile plugs-test --dump-config
 dsh --profile plugs-test --dump-config-schema
 ```
 
-Expected: one bundle (`dsh-util-plugs`) and exactly eight rows
-(`context-sentinel`, `message-bus`, `team-bus`, `agent-workflows`,
-`workbench-bundle`, `auto-backup`, `host-relaunch`, `plugin-console`), no duplicate ids. Each row
-already has all runtime code under `vendor/`; there are no npm dependencies.
+Expected: one bundle (`dsh-util-plugs`) and exactly eleven rows
+(`context-sentinel`, `message-bus`, `bulletin-board`, `agent-apartment`, `agent-memory`,
+`team-bus`, `agent-workflows`, `workbench-bundle`, `auto-backup`, `host-relaunch`, `knowledge-graph`),
+no duplicate ids. Each row
+already has all runtime code under `vendor/`; there are no npm dependencies. `plugin-console` was
+retired in the DSH 0.4.1 upgrade (the official Plugins page replaces it).
 Booting `--profile plugs-test web --port <spare>` must serve the composed client bundle and the boot
 payload must list the client row; `npm run verify:client` covers the registration/slots without a browser.
 

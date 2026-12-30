@@ -27,10 +27,14 @@ for (const doc of ['CAPABILITY_AUDIT.md', 'OPERATOR_ONLY_BOUNDARIES.md', 'PRIVAC
 
 const patch = read('cordis.patch.yml')
 const ids = [...patch.matchAll(/^\s*- id: ([a-z0-9-]+)/gmu)].map(match => match[1])
-const expected = ['context-sentinel', 'message-bus', 'bulletin-board', 'agent-apartment', 'agent-memory', 'team-bus', 'agent-workflows', 'workbench-bundle', 'auto-backup', 'host-relaunch', 'plugin-console', 'knowledge-graph']
+const expected = ['context-sentinel', 'message-bus', 'bulletin-board', 'agent-apartment', 'agent-memory', 'team-bus', 'agent-workflows', 'workbench-bundle', 'auto-backup', 'host-relaunch', 'knowledge-graph']
 check(ids.length === expected.length, 'bundle patch must insert exactly ' + String(expected.length) + ' rows, got ' + String(ids.length))
 check(JSON.stringify(ids) === JSON.stringify(expected), 'row ids/order mismatch: ' + JSON.stringify(ids))
 check(new Set(ids).size === ids.length, 'row ids must be unique')
+check(!ids.includes('plugin-console'), 'plugin-console row must stay removed (DSH 0.4.x Plugins page covers it)')
+check(pkg.exports?.['./plugins/plugin-console'] === undefined, 'plugin-console export must stay removed')
+check(!exists('plugins/plugin-console.js') && !exists('vendor/plugin-console'),
+  'plugin-console files must stay removed')
 const rootRows = [...patch.matchAll(/^\s*- id: [a-z0-9-]+\n\s+name: dsh-util-plugs$/gmu)]
 check(rootRows.length === 1, 'exactly one row must mount the package root (dsh.client visibility), got ' + String(rootRows.length))
 
@@ -55,7 +59,6 @@ const modules = {
   'workbench-bundle': './index.js',
   'auto-backup': './plugins/auto-backup.js',
   'host-relaunch': './plugins/host-relaunch.js',
-  'plugin-console': './plugins/plugin-console.js',
   'knowledge-graph': './plugins/knowledge-graph.js',
 }
 for (const [id, rel] of Object.entries(modules)) {

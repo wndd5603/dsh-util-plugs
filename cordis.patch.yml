@@ -38,8 +38,6 @@
       config:
         enabled: true
         allowRealRestart: false
-    - id: plugin-console
-      name: dsh-util-plugs/plugins/plugin-console
     - id: knowledge-graph
       name: dsh-util-plugs/plugins/knowledge-graph
       # Recall layer: FTS5 over node text with CJK tokenisation, plus alias

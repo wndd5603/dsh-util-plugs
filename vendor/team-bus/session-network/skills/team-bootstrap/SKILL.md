@@ -43,7 +43,7 @@ description: >-
 |---|---|---|---|
 | **可调用** | 当前工具集/会话里有工具或 skill | `context_guard_status`、`team_hooks_status`、`message_send/queue/read/ack/routes/status`、`network_info`、`pitfalls`、`auto_backup_status`、`restart_dsh`（仅 step1 预检）、`restart_status`、`workbench_status`；skills：`team-bootstrap`、`network-intro`、`session-meeting`、`delegation-priority`、`workspace-agents`、`context-usage`、`prompt-forge` | 直接调用工具/用 `skill` 加载；先看 `nextSkill` 契约（§3） |
 | **条件可调用** | 依赖预设、配置开关、会话工具集或人工前置 | `team_init`/`team_members_check`（captain 预设；写盘前先 preview）、`prompt_forge_*`（prompt-architect 预设）、`alias_register`/`workspace_agents_init`（人工/确认后）、`message_route_register`（operator 配置 `allowRouteRegister`）、`context_usage`（宿主工具集包含时）、`restart_dsh` step2（人工 token+PID+锁） | 先满足条件再调用；不满足就说明缺什么，不硬试 |
-| **UI-only** | 只有浏览器/插件管理器界面，模型无 DOM | `dsh-plugin-console` 左栏/卡片/搜索/配置表单/深链安装器；host-relaunch Web 确认面板；原生设置表单；预设选择器中的 `preset-context-pro`/`preset-captain`/`preset-prompt-architect`（preset rows，不是工具） | **不要找同名工具**；告诉用户去界面操作/切换预设 |
+| **UI-only** | 只有浏览器/插件管理器界面，模型无 DOM | 官方 Plugins 页/插件管理器（原自研 plugin-console 已随 DSH 0.4.1 升级删除）；host-relaunch Web 确认面板；原生设置表单；预设选择器中的 `preset-context-pro`/`preset-captain`/`preset-prompt-architect`（preset rows，不是工具） | **不要找同名工具**；告诉用户去界面操作/切换预设 |
 | **自动 hook** | 策略/注入在宿主事件上自动运行，模型不能主动触发 | `[ctx %]` 每轮注入、`[context-meter]` 阈值提醒、archive 归档提醒、roleWritePolicy、delegation advisor、writeGate（默认 off）、problemLoop（默认 off）、auto-backup 写前备份、restart kill 围栏 | 只能观察状态/按提示行动；开关需人工改配置 |
 
 **横切属性：人工确认 / operator-only**（不属于第五类，是上述能力的权限属性）：
@@ -62,7 +62,7 @@ description: >-
 
 ### 2.2 三个最容易误判的项（先记住）
 
-1. **plugin-console 是 UI-only**：它没有“控制台工具”；模型不能打开面板、点按钮、改插件状态，只能建议用户去界面或使用原生插件管理器。
+1. **插件管理是 UI-only**：DSH 0.4.x 的官方 Plugins 页与 `plugin_manager` 工具负责插件启停/安装/配置；原自研 plugin-console 已删除。模型只能建议用户去界面或调用官方工具，不能点面板。
 2. **真实重启是人工闸门**：`restart_dsh` 第一步只做只读预检；第二步需要 token + PID 后缀，且当前配置 `allowRealRestart=false`，真实 confirm 会被拒绝。不要承诺“我可以直接重启”。
 3. **writeGate / problemLoop 默认 off**：`team_hooks_status` 能看到它们的状态，但模型不能开启/触发；开启/灰度是人工配置 + 授权流程（problemLoop 仅 B/C canary）。
 
@@ -89,7 +89,7 @@ description: >-
 | `context_usage` / `context_guard_status` / `team_hooks_status` | context-sentinel 全局 rows | ✅ | ✅ | ✅ | ✅（仅 persona 强调上下文纪律） |
 | `message_*` / `network_info` / `pitfalls` / `alias_register` / `workspace_agents_init` | team-bus/message-bus 全局 rows | ✅ | ✅ | ✅ | ✅ |
 | `auto_backup_status` / `restart_*` | auto-backup / host-relaunch 全局 rows | ✅ | ✅ | ✅ | ✅ |
-| plugin-console / restart 面板 | UI-only（浏览器/人工） | ❌ 模型不可调用 | ❌ | ❌ | ❌ |
+| 官方 Plugins 页 / restart 面板 | UI-only（浏览器/人工） | ❌ 模型不可调用 | ❌ | ❌ | ❌ |
 
 **切换提示**：
 - 需要 Team Coordinator 的团队纪律/汇报口吻 ⇒ 选 `captain`；只是要 `team_init` 工具 ⇒ 不必切。

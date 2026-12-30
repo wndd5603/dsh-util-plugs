@@ -1,8 +1,8 @@
 # dsh-util-plugs — DSH 工具箱插件集
 
-A single install that adds twelve independently switchable plugins to DeepSeek Harness.
+A single install that adds eleven independently switchable plugins to DeepSeek Harness.
 
-一次安装，为 DeepSeek Harness 增加 12 个可独立启用的插件。
+一次安装，为 DeepSeek Harness 增加 11 个可独立启用的插件。
 
 > Release policy: **no tag and no release unless the user explicitly asks.** The release script requires `--confirm-release`.
 
@@ -20,11 +20,12 @@ Clean-profile recordings with synthetic data; no live credentials or private pro
 
 ### What it adds
 
-`dsh-util-plugs` gives DeepSeek Harness context awareness, cross-session messaging with a Web **Agent Hub**, shared boards/tasks, agent homes and teams, persistent agent memory, team coordination, workflows, a workbench overview, automatic file backups, safe host restart and a unified plugin console. Install once, then enable only the plugins you need in Settings → Plugins.
+`dsh-util-plugs` gives DeepSeek Harness context awareness, cross-session messaging with a Web **Agent Hub**, shared boards/tasks, agent homes and teams, persistent agent memory, team coordination, workflows, a workbench overview, automatic file backups, safe host restart and a local knowledge graph. Install once, then enable only the plugins you need in Settings → Plugins.
 
 ### Unreleased (dev branch; the version number is the author's call)
 
-- **`knowledge-graph`: the twelfth plugin row** (new). Its purpose is **recall**: keyword search fails by silently missing things when the chosen word differs from the stored one. Nodes, labelled directed edges and FTS5 full-text search live in one SQLite file, stored through Node 24's built-in `node:sqlite` — so the bundle keeps **zero npm dependencies**. Nine tools: `kg_node_upsert`, `kg_edge_add`, `kg_query` (multi-hop, depth cap 6, cycles cut per path, `where` filter over edge props), `kg_search` (alias-expanding), `kg_alias_upsert`, `kg_alias_list`, `kg_alias_remove`, `kg_stats`, `kg_dump` (Mermaid or JSON).
+- **DSH 0.4.1 compatibility** (the 2026-12-30 upgrade): `engines.dsh` widened to `>=0.2.0 <0.5.0`; the removed `ctx.root` is read through the Cordis root symbol with a legacy fallback; Team identity falls back to `subagents.namesOf(agent).self` (gated by `agentTeams.isEnabled`) now that `agentTeams.membership` is gone; the dispatch guard also accepts the new `send_message` argument `agent`. `plugin-console` and its browser UI were **removed**: DSH 0.4.x's built-in Plugins page and `plugin_manager` tool cover the same ground. The bundle is now eleven rows.
+- **`knowledge-graph`: the eleventh plugin row** (new). Its purpose is **recall**: keyword search fails by silently missing things when the chosen word differs from the stored one. Nodes, labelled directed edges and FTS5 full-text search live in one SQLite file, stored through Node 24's built-in `node:sqlite` — so the bundle keeps **zero npm dependencies**. Twelve tools: `kg_node_upsert`, `kg_edge_add`, `kg_query` (multi-hop, depth cap 6, cycles cut per path, `where` filter over edge props), `kg_search` (alias-expanding), `kg_alias_upsert`, `kg_alias_list`, `kg_alias_remove`, `kg_node_delete`, `kg_edge_delete`, `kg_graph_drop`, `kg_stats`, `kg_dump` (Mermaid or JSON).
 - **Alias expansion**: `kg_alias_upsert({canonical:'种植坑', aliases:['空坑','坑','slot']})` makes `kg_search({text:'种植坑'})` find a node that only ever says "空坑", and the response lists the surface forms it used, so a miss is explainable. Expansion is one hop, a surface form may belong to several concepts (reported, not silently resolved), `expand:false` disables it, and operator queries are never rewritten.
 - **Chinese text is searchable**: FTS5's `unicode61` treats a run of CJK as a single token, so the row indexes CJK per character and turns a CJK query into an adjacent-token phrase; "光标穿透" therefore hits. ASCII and `OR` / `-term` syntax pass through unchanged.
 
@@ -104,11 +105,11 @@ Clean-profile recordings with synthetic data; no live credentials or private pro
 dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.2
 ```
 
-The package is self-contained: all twelve runtime plugins live under `vendor/`; no npm publish is required.
+The package is self-contained: all eleven runtime plugins live under `vendor/`; no npm publish is required.
 
-> **All twelve rows mount.** `knowledge-graph` is the recall layer: FTS5 over node text with CJK tokenisation, plus alias expansion so one name finds every surface form of a concept. It exists because keyword search fails by *missing* things, not by returning too much — see [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md).
+> **All eleven rows mount.** `knowledge-graph` is the recall layer: FTS5 over node text with CJK tokenisation, plus alias expansion so one name finds every surface form of a concept. It exists because keyword search fails by *missing* things, not by returning too much — see [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md).
 
-### The twelve plugins
+### The eleven plugins
 
 | Plugin | What it adds | Docs |
 |---|---|---|
@@ -122,18 +123,17 @@ The package is self-contained: all twelve runtime plugins live under `vendor/`; 
 | `agent-workflows` | Team Coordinator and Prompt Studio workflow tools. | [`vendor/agent-workflows/README.md`](vendor/agent-workflows/README.md) |
 | `workbench-bundle` | Read-only `workbench_status()` overview and first-turn capability pointer. | [`vendor/workbench-bundle/README.md`](vendor/workbench-bundle/README.md) |
 | `auto-backup` | Pre-write file snapshots, retention and `auto_backup_status()`. | [`vendor/auto-backup/README.md`](vendor/auto-backup/README.md) |
-| `plugin-console` | Unified plugin console: cards, live configuration and extension contributions. | [`vendor/plugin-console/README.md`](vendor/plugin-console/README.md) |
 | `host-relaunch` | Two-step safe restart, Web header button and session resume. | [`vendor/host-relaunch/README.md`](vendor/host-relaunch/README.md) |
 
 Each plugin is independently switchable and configurable. The bundle version is 2026.11.17-97; individual plugins keep their own versions.
 
 ### Web UI
 
-One shared client module powers three browser surfaces:
+One shared client module powers two browser surfaces:
 
 - **Agent Hub** — boards/tasks, agents/apartments, session/alias directory, messages, meetings and audit views in one sidebar page; works without an active conversation and shows a clear empty state.
 - **Restart DSH** — a conversation-header button with PID suffix, typed confirmation and a block while sessions run or the safety lock is off.
-- **Plugin Console** — plugin cards, live configuration, extension contributions and deep links to the native plugin manager.
+- (The former Plugin Console is gone: use DSH 0.4.x's built-in Plugins page and the `plugin_manager` tool.)
 
 All surfaces are UI-only for the model: agents read or request the same information through tools but cannot click panels.
 
@@ -173,13 +173,14 @@ MIT © 2026 wndd5603
 
 ### 这个安装包增加什么
 
-`dsh-util-plugs` 一次安装，为 DeepSeek Harness 增加 **12 个**可独立启用的插件：上下文感知、带 Web **协作网络**的跨会话消息、公告栏/任务板、智能体公寓、持久记忆、**本地知识图谱**、团队协作、智能体工作流、工作台总览、自动备份、安全宿主重启和统一插件控制台。安装后在「设置 → 插件」中按需启用。
+`dsh-util-plugs` 一次安装，为 DeepSeek Harness 增加 **11 个**可独立启用的插件：上下文感知、带 Web **协作网络**的跨会话消息、公告栏/任务板、智能体公寓、持久记忆、**本地知识图谱**、团队协作、智能体工作流、工作台总览、自动备份和安全宿主重启。安装后在「设置 → 插件」中按需启用。
 
-> **12 个插件项全部挂载。** `knowledge-graph` 是**召回层**：FTS5 全文索引 + 中文按字分词 + 别名扩展，让"搜到其中一个说法"就能命中整组概念。它存在的原因是关键词检索的失败模式是**漏**（假阴性）而不是多——详见 [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md)。
+> **11 个插件项全部挂载。** `knowledge-graph` 是**召回层**：FTS5 全文索引 + 中文按字分词 + 别名扩展，让"搜到其中一个说法"就能命中整组概念。它存在的原因是关键词检索的失败模式是**漏**（假阴性）而不是多——详见 [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md)。
 
 ### 未发布（dev 分支；版本号由作者决定）
 
-- **`knowledge-graph`：第 12 个插件项**（新增）。**它的目的是召回**：关键词检索遇到"词没选对"时会**静默漏掉**，而人不会知道漏了什么。节点 + 带标签有向边 + FTS5 全文检索，存储用 Node 24 内置的 `node:sqlite`，因此仍保持**零 npm 依赖**。九个工具：`kg_node_upsert` / `kg_edge_add` / `kg_query`（多跳、深度上限 6、环路按路径切断、`where` 按边 props 过滤）/ `kg_search` / `kg_alias_upsert` / `kg_alias_list` / `kg_alias_remove` / `kg_stats` / `kg_dump`。
+- **DSH 0.4.1 兼容**（2026-12-30 升级）：`engines.dsh` 放宽为 `>=0.2.0 <0.5.0`；已移除的 `ctx.root` 改走 Cordis root 符号（保留旧版回退）；`agentTeams.membership` 消失后，Team 身份回退到 `subagents.namesOf(agent).self`（由 `agentTeams.isEnabled` 门控）；派活守卫同时接受新版 `send_message` 的 `agent` 参数。**删除 `plugin-console` row 及其浏览器 UI**：DSH 0.4.x 的官方 Plugins 页与 `plugin_manager` 工具已覆盖同一能力。现在共 11 个 row。
+- **`knowledge-graph`：第 11 个插件项**（新增）。**它的目的是召回**：关键词检索遇到"词没选对"时会**静默漏掉**，而人不会知道漏了什么。节点 + 带标签有向边 + FTS5 全文检索，存储用 Node 24 内置的 `node:sqlite`，因此仍保持**零 npm 依赖**。十二个工具：`kg_node_upsert` / `kg_edge_add` / `kg_query`（多跳、深度上限 6、环路按路径切断、`where` 按边 props 过滤）/ `kg_search` / `kg_alias_upsert` / `kg_alias_list` / `kg_alias_remove` / `kg_node_delete` / `kg_edge_delete` / `kg_graph_drop` / `kg_stats` / `kg_dump`。
 - **别名扩展**：`kg_alias_upsert({canonical:'种植坑', aliases:['空坑','坑','slot']})` 之后，`kg_search({text:'种植坑'})` 能命中只写了"空坑"的节点，且返回里列出本次用了哪些写法 ⇒ **"搜不到"是可解释的**。只扩展一跳；一个写法可属多组（会标注，不静默取第一个）；`expand:false` 关闭；含 `OR`/`-term` 的运算符查询不被改写。
 - **中文可检索**：FTS5 的 `unicode61` 把整段中文当一个 token，本插件索引时按字加空格、查询时把中文串变成相邻 token 短语，因此"光标穿透"能命中；ASCII 与 `OR`/`-term` 语法原样保留。
 
@@ -251,19 +252,19 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.2
 | `workbench-bundle` | 只读 `workbench_status()` 总览与首轮能力提示。 | [`vendor/workbench-bundle/README.md`](vendor/workbench-bundle/README.md) |
 | `auto-backup` | 写前文件快照、无损历史（旧快照压缩不删除）、任意版本对比与 `auto_backup_status()`。 | [`vendor/auto-backup/README.md`](vendor/auto-backup/README.md) |
 | `host-relaunch` | 两步安全重启、Web 顶栏按钮与会话恢复。 | [`vendor/host-relaunch/README.md`](vendor/host-relaunch/README.md) |
-| `plugin-console` | 统一插件控制台：卡片、实时配置与扩展贡献。 | [`vendor/plugin-console/README.md`](vendor/plugin-console/README.md) |
+| `knowledge-graph` | 召回层（`node:sqlite`，零 npm 依赖）：FTS5 全文检索 + 中文按字分词 + 别名扩展 + 节点/边遍历与 Mermaid 导出。 | [`vendor/knowledge-graph/README.md`](vendor/knowledge-graph/README.md) |
 
 每个插件项都可独立启用、禁用和配置。安装包版本为 2026.11.17-97，各插件保留自己的版本号。
 
 ### Web 界面
 
-同一份 client 模块提供三个浏览器入口：
+同一份 client 模块提供两个浏览器入口：
 
 - **协作网络**：公告栏/任务板、智能体公寓、会话/别名目录、消息、会议与审计，统一在一个侧栏页面；无活动会话也有入口和空态。
 - **重启 DSH**：会话顶栏按钮，PID 后四位、输入确认词；有会话运行或安全锁关闭时禁用。
-- **插件控制台**：插件卡片、实时配置、扩展贡献与原生插件管理器深链。
+- （原插件控制台已删除：用 DSH 0.4.x 内置的 Plugins 页与 `plugin_manager` 工具。）
 
-这三个界面都只供人操作：智能体可通过工具读取或请求同样信息，但不能点击面板。
+这两个界面都只供人操作：智能体可通过工具读取或请求同样信息，但不能点击面板。
 
 ### 配置与数据
 
@@ -275,7 +276,7 @@ dsh plugin --profile web add github:wndd5603/dsh-util-plugs#0.0.2
 
 ### 兼容与卸载
 
-- 兼容 DeepSeek Harness `>=0.2.0 <0.3.0`、Node.js `>=24`；宿主重启优先支持 Windows。
+- 兼容 DeepSeek Harness `>=0.2.0 <0.5.0`、Node.js `>=24`；宿主重启优先支持 Windows。
 - 从 profile 移除安装包，或使用插件管理器卸载。`$DSH_HOME` 下的数据不会自动删除。
 
 ### 自检

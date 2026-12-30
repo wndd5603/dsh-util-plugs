@@ -856,23 +856,40 @@ function makeBlockerTeamResolver(ctx) {
     // no agent lookup: blockers keep null name/role
   }
   let team = null
+  let subagents = null
   try {
     const service = ctx.get('agentTeams')
-    if (service !== null && typeof service === 'object'
-      && typeof service.membership === 'function') team = service
+    if (service !== null && typeof service === 'object') team = service
+    const runtime = ctx.get('subagents')
+    if (runtime !== null && typeof runtime === 'object' && typeof runtime.namesOf === 'function') subagents = runtime
   } catch {
     team = null
+    subagents = null
   }
   return sessionId => {
     const empty = { name: null, role: null, teamRole: null }
     const agent = agentsBySessionId.get(sessionId)
     if (agent === undefined || team === null) return empty
     try {
-      const membership = team.membership(agent)
-      if (membership === null || typeof membership !== 'object'
-        || typeof membership.name !== 'string' || membership.name === '') return empty
-      const teamRole = typeof membership.role === 'string' ? membership.role : null
-      return { name: membership.name, role: displayTeamRole(teamRole), teamRole }
+      // 0.2.x: TeamService.membership(agent) → { name, role }.
+      if (typeof team.membership === 'function') {
+        const membership = team.membership(agent)
+        if (membership === null || typeof membership !== 'object'
+          || typeof membership.name !== 'string' || membership.name === '') return empty
+        const teamRole = typeof membership.role === 'string' ? membership.role : null
+        return { name: membership.name, role: displayTeamRole(teamRole), teamRole }
+      }
+      // 0.4.x: membership was removed; identity comes from the subagent runtime,
+      // gated by the Team selection so a non-Team root is not shown as `lead`.
+      if (typeof team.isEnabled === 'function' && subagents !== null) {
+        if (team.isEnabled(agent) !== true) return empty
+        const names = subagents.namesOf(agent)
+        const name = names !== null && typeof names === 'object' && typeof names.self === 'string' ? names.self : ''
+        if (name === '') return empty
+        const teamRole = name === 'lead' ? 'lead' : 'teammate'
+        return { name, role: displayTeamRole(teamRole), teamRole }
+      }
+      return empty
     } catch {
       return empty
     }

@@ -706,6 +706,27 @@ function resolveWriteTarget(agent, args) {
   return { raw: null, resolved: null }
 }
 
+/**
+ * Root Cordis context across DSH versions: 0.4.x exposes it at the well-known
+ * symbol and removed the plain `ctx.root` getter; 0.2.x had the getter. Trying
+ * the symbol first keeps the getter's "property without inject" throw out of
+ * the way on the new runtime, while the old runtime still resolves via the
+ * fallback (and via `ctx.root` when the symbol is absent).
+ */
+function rootContextOf(ctx) {
+  try {
+    const root = ctx?.[Symbol.for('cordis.root')]
+    if (root !== undefined && root !== null) return root
+  } catch {
+    // fall through to the legacy getter
+  }
+  try {
+    return ctx?.root
+  } catch {
+    return undefined
+  }
+}
+
 /** Resolve the calling Agent's Team role without throwing. */
 function resolveTeamRole(ctx, agent) {
   if (agent === undefined || agent === null) {
@@ -717,23 +738,49 @@ function resolveTeamRole(ctx, agent) {
   } catch (error) {
     return { ok: false, reason: 'agentTeams lookup threw: ' + errorText(error), role: null, name: null }
   }
-  if (team === null || typeof team !== 'object' || typeof team.membership !== 'function') {
-    return { ok: false, reason: 'agentTeams.membership is unavailable', role: null, name: null }
+  if (team === null || typeof team !== 'object') {
+    return { ok: false, reason: 'agentTeams is unavailable', role: null, name: null }
   }
+  // 0.2.x: membership(agent) → { role: 'lead'|'teammate', name }.
+  if (typeof team.membership === 'function') {
+    try {
+      const membership = team.membership(agent)
+      if (membership === null || typeof membership !== 'object'
+        || typeof membership.name !== 'string' || membership.name === '') {
+        return { ok: false, reason: 'membership returned no name', role: null, name: null }
+      }
+      return {
+        ok: true,
+        reason: null,
+        role: typeof membership.role === 'string' ? membership.role : null,
+        name: membership.name,
+      }
+    } catch (error) {
+      return { ok: false, reason: 'membership threw: ' + errorText(error), role: null, name: null }
+    }
+  }
+  // 0.4.x: membership/listMembers/sendMessage were removed from TeamService;
+  // Team identity now comes from the subagent runtime (`namesOf(agent).self`),
+  // gated by the Team selection so a non-Team root is not misread as `lead`.
   try {
-    const membership = team.membership(agent)
-    if (membership === null || typeof membership !== 'object'
-      || typeof membership.name !== 'string' || membership.name === '') {
-      return { ok: false, reason: 'membership returned no name', role: null, name: null }
+    if (typeof team.isEnabled !== 'function') {
+      return { ok: false, reason: 'agentTeams exposes neither membership nor isEnabled', role: null, name: null }
     }
-    return {
-      ok: true,
-      reason: null,
-      role: typeof membership.role === 'string' ? membership.role : null,
-      name: membership.name,
+    const subagents = ctx.get('subagents')
+    if (subagents === null || typeof subagents !== 'object' || typeof subagents.namesOf !== 'function') {
+      return { ok: false, reason: 'subagents.namesOf is unavailable', role: null, name: null }
     }
+    if (team.isEnabled(agent) !== true) {
+      return { ok: false, reason: 'caller is not in a Team', role: null, name: null }
+    }
+    const names = subagents.namesOf(agent)
+    const name = names !== null && typeof names === 'object' && typeof names.self === 'string' ? names.self : ''
+    if (name === '') {
+      return { ok: false, reason: 'namesOf returned no name', role: null, name: null }
+    }
+    return { ok: true, reason: null, role: name === 'lead' ? 'lead' : 'teammate', name }
   } catch (error) {
-    return { ok: false, reason: 'membership threw: ' + errorText(error), role: null, name: null }
+    return { ok: false, reason: 'subagents.namesOf threw: ' + errorText(error), role: null, name: null }
   }
 }
 
@@ -1301,7 +1348,7 @@ function createDelegationAdvisor(ctx, config, hooks = {}) {
       // Split reasons: writeCalls = `write` only; editCalls = edit-class tools.
       if (toolName === DELEGATION_WRITE_TOOL) bucket.writes += 1
       else if (DELEGATION_EDIT_TOOLS.has(toolName)) bucket.edits += 1
-      if (toolName === 'spawn_teammate') bucket.spawns += 1
+      if (toolName === 'spawn_teammate' || toolName === 'subagent' || toolName === 'subagent_fork') bucket.spawns += 1
       if (toolName === 'send_message' || toolName.startsWith('team_task_')) bucket.msgs += 1
       if (toolName === 'bash' || toolName === 'pwsh') {
         // F6 heuristics: keep the command text for the verification classifier.
@@ -2353,7 +2400,7 @@ export function apply(ctx, config) {
   // child fiber or the host publishes on the root bus; the seq dedupe in
   // handleManualCompact makes a double delivery harmless.
   const sessionEventDisposers = []
-  for (const target of [ctx, ctx.root]) {
+  for (const target of [ctx, rootContextOf(ctx)]) {
     if (target === undefined || typeof target.on !== 'function') continue
     try {
       sessionEventDisposers.push(target.on('session/event', onSessionEvent))
@@ -2451,12 +2498,8 @@ export function apply(ctx, config) {
     let manualPathNote = ''
     if (manualPending) {
       const workspaceDir = sessionWorkspaceDir(agent)
-      let roleName
-      try {
-        roleName = ctx.get('agentTeams')?.membership(agent)?.name
-      } catch {
-        roleName = undefined
-      }
+      const role = resolveTeamRole(ctx, agent)
+      const roleName = role.ok ? role.name : undefined
       manualPath = resolveManualArchivePath({
         workspaceDir,
         roleName,
@@ -2684,12 +2727,8 @@ export function apply(ctx, config) {
       const s = normalizeArchiveSessionState(state.get(agent.session.id) ?? { phase: 'idle', cycle: false })
       const percent = measurePercent(agent)
       const workspaceDir = sessionWorkspaceDir(agent)
-      let roleName
-      try {
-        roleName = ctx.get('agentTeams')?.membership(agent)?.name
-      } catch {
-        roleName = undefined
-      }
+      const role = resolveTeamRole(ctx, agent)
+      const roleName = role.ok ? role.name : undefined
       const observedPath = typeof s.archivePath === 'string'
         && ARCHIVE_FILE_RE.test(s.archivePath)
         && !/(?:^|[\\/])scratch[\\/]/iu.test(s.archivePath)
@@ -2870,9 +2909,14 @@ export function apply(ctx, config) {
     const args = exec.arguments !== null && typeof exec.arguments === 'object' ? exec.arguments : {}
 
     if (exec.name === 'send_message') {
-      const target = typeof args.target === 'string'
-        ? args.target
-        : typeof args.agent_id === 'string' ? args.agent_id : undefined
+      // 0.2.x used `target`/`agent_id`; 0.4.x's subagent send_message uses `agent`
+      // (and validates tree membership itself, so an unknown target is still
+      // rejected there if this older guard cannot list members).
+      const target = typeof args.agent === 'string'
+        ? args.agent
+        : typeof args.target === 'string'
+          ? args.target
+          : typeof args.agent_id === 'string' ? args.agent_id : undefined
       if (target === undefined || target === '') return next()
       if (known.has(target)) {
         ctx.logger.info('[team-hooks2] dispatch allow name=send_message target=' + target)
